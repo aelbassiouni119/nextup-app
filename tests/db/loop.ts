@@ -90,7 +90,7 @@ export async function startLoop(g: Loop): Promise<void> {
 }
 
 /** Which job function `runJobsAt` calls. Task 8 switches this to the full runner. */
-const JOB = "start_due_rounds";
+const JOB = "run_due_jobs";
 
 /** Moves the clock to `at` and runs the scheduled work once. */
 export async function runJobsAt(at: string | Date): Promise<void> {

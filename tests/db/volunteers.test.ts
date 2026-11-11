@@ -65,6 +65,9 @@ test("the replaced organizer keeps their turn: they are picked later in the same
 test("a volunteer who already organized this cycle can volunteer again and the cycle is unchanged", async () => {
   await start(4);
   const first = g.organizer;
+  // Week 0 goes normally: the first organizer proposes and the group approves.
+  const done = await propose(first, g.round.id);
+  await voteAll(others, done.ballot, true);
   await runJobsAt(monday(1, 8, 5));
   const second = await currentRound(g.group);
   const secondOrganizer = userById(g, second.organizer_id);

@@ -14,6 +14,7 @@ export default defineConfig({
   },
   test: {
     include: ["tests/**/*.test.ts"],
+    globalSetup: ["tests/global-setup.ts"],
     // Database tests share one local Supabase instance, so they must not interleave.
     fileParallelism: false,
     pool: "forks",

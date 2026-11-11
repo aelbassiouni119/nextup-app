@@ -54,7 +54,7 @@ test("every member organizes once before anyone repeats", async () => {
   const g = await groupOf(5);
   await startLoop(g);
   for (let week = 0; week < 6; week++) await runJobsAt(monday(week, 8, 5));
-  const organizers = (await rounds(g.group)).map((r) => r.organizer_id);
+  const organizers = (await rounds(g.group)).map((r) => r.original_organizer_id);
   expect(new Set(organizers.slice(0, 5)).size).toBe(5);
   const { data: cycles } = await admin.from("rotation_cycles").select("number, completed_at").eq("group_id", g.group).order("number");
   expect(cycles!.map((c) => [c.number, c.completed_at !== null])).toEqual([[1, true], [2, false]]);
@@ -64,7 +64,7 @@ test("cycles are shuffled: three cycles of six do not all come out in the same o
   const g = await groupOf(6);
   await startLoop(g);
   for (let week = 0; week < 18; week++) await runJobsAt(monday(week, 9, 5));
-  const organizers = (await rounds(g.group)).map((r) => r.organizer_id);
+  const organizers = (await rounds(g.group)).map((r) => r.original_organizer_id);
   const cycles = [0, 6, 12].map((start) => organizers.slice(start, start + 6));
   for (const cycle of cycles) expect(new Set(cycle).size).toBe(6);
   const same = cycles.every((cycle) => cycle.join() === cycles[0].join());
@@ -103,7 +103,7 @@ test("a skipped week gets no round and the rotation does not advance", async () 
   for (let week = 0; week < 4; week++) await runJobsAt(monday(week, 8, 5));
   const all = await rounds(g.group);
   expect(all.map((r) => r.week_start)).toEqual(["2027-01-04", "2027-01-18", "2027-01-25"]);
-  expect(new Set(all.map((r) => r.organizer_id)).size).toBe(3);
+  expect(new Set(all.map((r) => r.original_organizer_id)).size).toBe(3);
 });
 
 test("skipping is for admins, for real week starts, and only before the week begins", async () => {
@@ -129,7 +129,7 @@ test("a member who joins mid-cycle gets a turn in the current cycle", async () =
   const late = await createUser("late@test.dev");
   await insertMember(g.group, late, "member");
   for (let week = 1; week < 4; week++) await runJobsAt(monday(week, 8, 5));
-  const organizers = (await rounds(g.group)).map((r) => r.organizer_id);
+  const organizers = (await rounds(g.group)).map((r) => r.original_organizer_id);
   expect(new Set(organizers).size).toBe(4);
   expect(organizers).toContain(late.id);
 });
@@ -142,7 +142,7 @@ test("a member who left is never picked", async () => {
   const leaver = g.users.find((u) => u.id !== first && u.id !== g.users[0].id)!;
   await leaver.client.rpc("leave_group", { p_group: g.group });
   for (let week = 1; week < 6; week++) await runJobsAt(monday(week, 8, 5));
-  expect((await rounds(g.group)).map((r) => r.organizer_id)).not.toContain(leaver.id);
+  expect((await rounds(g.group)).map((r) => r.original_organizer_id)).not.toContain(leaver.id);
 });
 
 test("the daylight-saving week starts at 08:00 local time, once", async () => {
@@ -179,7 +179,7 @@ test("rotation_overview shows who has had a turn but hides the upcoming order", 
   expect(error).toBeNull();
   const all = await rounds(g.group);
   expect(data.current.organizer_id).toBe(all[1].organizer_id);
-  expect([...data.done].sort()).toEqual(all.map((r) => r.organizer_id).sort());
+  expect([...data.done].sort()).toEqual(all.map((r) => r.original_organizer_id).sort());
   expect(data.remaining).toEqual([...data.remaining].sort());
   expect(data.remaining).toHaveLength(3);
   expect(data.history.map((h: { week_start: string }) => h.week_start)).toEqual(["2027-01-11", "2027-01-04"]);
