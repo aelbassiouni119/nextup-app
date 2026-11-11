@@ -142,7 +142,7 @@ export default async function CalendarPage({ params, searchParams }: PageProps<"
           <Link href={href(shift(-1))} aria-label="Previous month" className="flex size-11 items-center justify-center rounded-full hover:bg-muted">
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
-          <h2 className="min-w-36 text-center text-lg font-semibold tracking-tight" aria-live="polite">
+          <h2 className="min-w-32 text-center text-lg font-semibold tracking-tight" aria-live="polite">
             {MONTHS[month - 1]} {year}
           </h2>
           <Link href={href(shift(1))} aria-label="Next month" className="flex size-11 items-center justify-center rounded-full hover:bg-muted">

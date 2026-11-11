@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,10 @@ export function SignInForm({ inviteToken, next, linkExpired }: Props) {
   const router = useRouter();
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
+  // Read from the field itself: text typed before the page finished loading is in the
+  // input but not yet in React's state.
+  const emailInput = useRef<HTMLInputElement>(null);
+  const typedEmail = () => emailInput.current?.value.trim() ?? email.trim();
   const [code, setCode] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(
@@ -21,13 +25,19 @@ export function SignInForm({ inviteToken, next, linkExpired }: Props) {
 
   async function requestCode(event: FormEvent) {
     event.preventDefault();
+    const address = typedEmail();
+    if (!address) {
+      setError("Enter your email address.");
+      return;
+    }
+    setEmail(address);
     setPending(true);
     setError(null);
     try {
       const response = await fetch("/api/v1/auth/request-code", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, inviteToken, next }),
+        body: JSON.stringify({ email: address, inviteToken, next }),
       });
       if (response.status === 429) {
         setError("Too many attempts. Wait a few minutes and try again.");
@@ -73,6 +83,7 @@ export function SignInForm({ inviteToken, next, linkExpired }: Props) {
           <Label htmlFor="email">Email</Label>
           <Input
             id="email"
+            ref={emailInput}
             name="email"
             type="email"
             inputMode="email"
@@ -90,15 +101,20 @@ export function SignInForm({ inviteToken, next, linkExpired }: Props) {
             {error}
           </p>
         )}
-        <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={pending || !email}>
+        <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={pending}>
           {pending ? "Sending…" : "Send code"}
         </Button>
         <Button
           type="button"
           variant="ghost"
           className="h-11 w-full"
-          disabled={!email}
           onClick={() => {
+            const address = typedEmail();
+            if (!address) {
+              setError("Enter your email address first.");
+              return;
+            }
+            setEmail(address);
             setError(null);
             setStep("code");
           }}

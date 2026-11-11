@@ -9,7 +9,12 @@ import { createClient } from "@/lib/supabase/browser";
  */
 export function MarkAllRead() {
   useEffect(() => {
-    void createClient().rpc("mark_notifications_read");
+    // The request is only sent once the query is awaited (`then`), so `void` alone would do nothing.
+    createClient()
+      .rpc("mark_notifications_read")
+      .then(({ error }) => {
+        if (error) console.error("mark_notifications_read failed", error.message);
+      });
   }, []);
   return null;
 }
