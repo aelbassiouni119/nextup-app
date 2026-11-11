@@ -32,3 +32,18 @@ export async function latestCode(email: string, since: Date): Promise<string> {
   }
   throw new Error(`No sign-in email arrived for ${email}`);
 }
+
+/** Waits for a sign-in email sent to `email` after `since` and returns the link inside it. */
+export async function latestLink(email: string, since: Date): Promise<string> {
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    const fresh = (await messagesTo(email)).find((m) => new Date(m.Created) >= since);
+    if (fresh) {
+      const message = (await (await fetch(`${MAILPIT}/api/v1/message/${fresh.ID}`)).json()) as { HTML: string };
+      const href = message.HTML.match(/href="([^"]*\/auth\/confirm[^"]*)"/)?.[1];
+      if (href) return href.replaceAll("&amp;", "&");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  throw new Error(`No sign-in email arrived for ${email}`);
+}

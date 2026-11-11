@@ -151,6 +151,42 @@ begin
 end;
 $$;
 
+-- Whether an email address has an account, and whether anyone ever signed in to it.
+--   'none'    no account
+--   'pending' created when a code was requested, but the code was never used
+--   'active'  signed in at least once, which proves the person owns the address
+create function public.auth_user_state(p_email text)
+returns text
+language sql stable security definer
+set search_path = public, extensions
+as $$
+  select coalesce(
+    (select case when last_sign_in_at is null then 'pending' else 'active' end
+       from auth.users
+      where lower(email) = lower(trim(p_email))
+      limit 1),
+    'none');
+$$;
+
+-- Removes accounts nobody ever signed in to. They exist only because a sign-in code was
+-- requested for that address; if the code is not used within the hour, the account goes.
+create function public.purge_unverified_users()
+returns int
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare
+  v_deleted int;
+begin
+  delete from auth.users u
+   where u.last_sign_in_at is null
+     and u.created_at < now() - interval '1 hour'
+     and not exists (select 1 from public.group_members m where m.user_id = u.id);
+  get diagnostics v_deleted = row_count;
+  return v_deleted;
+end;
+$$;
+
 -- Every auth user gets a profile. The display name starts as the part before the @.
 create function public.handle_new_user()
 returns trigger
@@ -193,6 +229,11 @@ revoke execute on function public.log_audit(uuid, text, jsonb) from public, anon
 revoke execute on function public.check_rate_limit(text, int, int) from public, anon, authenticated;
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
 grant execute on function public.check_rate_limit(text, int, int) to service_role;
+
+revoke execute on function public.auth_user_state(text) from public, anon, authenticated;
+revoke execute on function public.purge_unverified_users() from public, anon, authenticated;
+grant execute on function public.auth_user_state(text) to service_role;
+grant execute on function public.purge_unverified_users() to service_role;
 
 revoke execute on function public.is_member(uuid) from public, anon;
 revoke execute on function public.has_role(uuid, text[]) from public, anon;

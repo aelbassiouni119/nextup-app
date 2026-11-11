@@ -98,27 +98,67 @@ as $$
   select role from public.group_members where group_id = p_group and user_id = p_user;
 $$;
 
+-- Serialises every change to one group's membership. Each function below takes this lock
+-- before it reads a role, so what it read cannot change before it writes.
+create function public.lock_group(p_group uuid)
+returns void
+language sql security definer
+set search_path = public, extensions
+as $$
+  select 1 from public.groups where id = p_group for update;
+$$;
+
+-- Backstop, checked when a transaction commits: a group that has members has an owner.
+-- The functions below never break this; the trigger makes sure nothing else can either.
+create function public.assert_group_has_owner()
+returns trigger
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare
+  v_group uuid := coalesce(new.group_id, old.group_id);
+begin
+  if exists (select 1 from public.group_members where group_id = v_group)
+     and not exists (select 1 from public.group_members where group_id = v_group and role = 'owner') then
+    raise exception using errcode = 'P0001', message = 'owner_required';
+  end if;
+  return null;
+end;
+$$;
+
+create constraint trigger group_keeps_its_owner
+  after insert or update or delete on public.group_members
+  deferrable initially deferred
+  for each row execute function public.assert_group_has_owner();
+
 create function public.set_member_role(p_group uuid, p_user uuid, p_role text)
 returns void
 language plpgsql security definer
 set search_path = public, extensions
 as $$
 declare
+  v_my_role     text;
   v_target_role text;
 begin
-  if not public.has_role(p_group, 'owner') then
+  perform public.lock_group(p_group);
+  v_my_role := public.role_in_group(p_group, auth.uid());
+  v_target_role := public.role_in_group(p_group, p_user);
+
+  if v_my_role is null or v_my_role = 'member' then
+    raise exception using errcode = 'P0001', message = 'forbidden';
+  end if;
+  -- Said before the admin check so an admin learns why, not just that they may not.
+  if v_target_role = 'owner' then
+    raise exception using errcode = 'P0001', message = 'owner_required';
+  end if;
+  if v_my_role <> 'owner' then
     raise exception using errcode = 'P0001', message = 'forbidden';
   end if;
   if p_role is null or p_role not in ('admin', 'member') then
     raise exception using errcode = 'P0001', message = 'invalid_input';
   end if;
-
-  v_target_role := public.role_in_group(p_group, p_user);
   if v_target_role is null then
     raise exception using errcode = 'P0001', message = 'not_a_member';
-  end if;
-  if v_target_role = 'owner' then
-    raise exception using errcode = 'P0001', message = 'owner_required';
   end if;
 
   update public.group_members set role = p_role where group_id = p_group and user_id = p_user;
@@ -133,8 +173,12 @@ returns void
 language plpgsql security definer
 set search_path = public, extensions
 as $$
+declare
+  v_promoted int;
 begin
-  if not public.has_role(p_group, 'owner') then
+  perform public.lock_group(p_group);
+
+  if coalesce(public.role_in_group(p_group, auth.uid()), '') <> 'owner' then
     raise exception using errcode = 'P0001', message = 'forbidden';
   end if;
   if public.role_in_group(p_group, p_new_owner) is null then
@@ -147,6 +191,10 @@ begin
   -- Demote first: the one_owner_per_group index never sees two owners.
   update public.group_members set role = 'admin' where group_id = p_group and user_id = auth.uid();
   update public.group_members set role = 'owner' where group_id = p_group and user_id = p_new_owner;
+  get diagnostics v_promoted = row_count;
+  if v_promoted <> 1 then
+    raise exception using errcode = 'P0001', message = 'not_a_member';
+  end if;
 
   perform public.log_audit(p_group, 'group.ownership_transferred',
     jsonb_build_object('to', p_new_owner));
@@ -159,9 +207,12 @@ language plpgsql security definer
 set search_path = public, extensions
 as $$
 declare
-  v_my_role     text := public.role_in_group(p_group, auth.uid());
+  v_my_role     text;
   v_target_role text;
 begin
+  perform public.lock_group(p_group);
+  v_my_role := public.role_in_group(p_group, auth.uid());
+
   if v_my_role is null or v_my_role = 'member' then
     raise exception using errcode = 'P0001', message = 'forbidden';
   end if;
@@ -190,15 +241,17 @@ set search_path = public, extensions
 as $$
 declare
   v_user    uuid := auth.uid();
-  v_role    text := public.role_in_group(p_group, auth.uid());
+  v_role    text;
   v_members int;
 begin
+  -- Lock first: the role read below must still be true when the row is deleted.
+  perform public.lock_group(p_group);
+  v_role := public.role_in_group(p_group, v_user);
+
   if v_role is null then
     raise exception using errcode = 'P0001', message = 'not_a_member';
   end if;
 
-  -- Lock the group so two people leaving at once cannot both think someone else remains.
-  perform 1 from public.groups where id = p_group for update;
   select count(*) into v_members from public.group_members where group_id = p_group;
 
   if v_members = 1 then
@@ -239,6 +292,8 @@ $$;
 
 revoke execute on function public.assert_valid_group_fields(text, text, text, text) from public, anon, authenticated;
 revoke execute on function public.role_in_group(uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.lock_group(uuid) from public, anon, authenticated;
+revoke execute on function public.assert_group_has_owner() from public, anon, authenticated;
 
 revoke execute on function public.create_group(text, text, text, text) from public, anon;
 revoke execute on function public.update_group(uuid, text, text, text, text) from public, anon;

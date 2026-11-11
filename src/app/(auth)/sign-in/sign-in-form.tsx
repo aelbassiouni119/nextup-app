@@ -53,7 +53,12 @@ export function SignInForm({ inviteToken, next, linkExpired }: Props) {
       type: "email",
     });
     if (verifyError) {
-      setError("That code is wrong or has expired.");
+      // A failed request has no HTTP status; a rejected code does.
+      setError(
+        verifyError.status
+          ? "That code is wrong or has expired."
+          : "Couldn't reach the server. Check your connection and try again.",
+      );
       setPending(false);
       return;
     }
@@ -87,6 +92,18 @@ export function SignInForm({ inviteToken, next, linkExpired }: Props) {
         )}
         <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={pending || !email}>
           {pending ? "Sending…" : "Send code"}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-11 w-full"
+          disabled={!email}
+          onClick={() => {
+            setError(null);
+            setStep("code");
+          }}
+        >
+          I already have a code
         </Button>
       </form>
     );

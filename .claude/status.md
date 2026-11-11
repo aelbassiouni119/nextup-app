@@ -1,14 +1,15 @@
-**Standing:** Design approved; Phase 1 (Foundation) plan written, awaiting owner review. No app code yet.
+**Standing:** Phase 1 (Foundation) built on branch `phase-1-foundation`; all checks green; independent whole-branch review in progress. Phases 2-5 not started.
 
 **Done recently:**
-- Design doc: docs/superpowers/specs/2026-11-11-next-up-design.md (mandatory attendance, absence votes, organizer suspension)
-- Phase 1 plan: docs/superpowers/plans/2026-11-11-phase-1-foundation.md
+- Invite-only email-code sign-in, groups, roles, invitations, profiles + avatars, app shell/PWA manifest
+- 87 unit/database tests + 1 browser end-to-end test passing against local Supabase (ports 553xx)
+- README with run/test/deploy notes
 
 **Next:**
-- Owner approves plan and picks execution method
-- Build Phase 1 against local Supabase (Docker), then write Phase 2 plan (core weekly loop)
+- Apply review findings, then merge `phase-1-foundation` into `main` (owner decides)
+- Write and execute the Phase 2 plan: rotation, voting, absence requests, suspensions, stats, calendar
 
 **Blocked / needs the user:**
-- Plan approval + execution method
-- Docker Desktop must be running during the build
+- Decide how to finish the branch (merge to main) after the review
+- Hosted Supabase project + SMTP provider needed before deploying (not needed for Phase 2)
 - Never touch ~/next-up (someone else's)

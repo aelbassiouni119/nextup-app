@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { latestCode, mailCount } from "./mailpit";
+import { latestCode, latestLink, mailCount } from "./mailpit";
 
 const OWNER = "owner@test.dev";
 const FRIEND = "friend@test.dev";
@@ -83,7 +83,7 @@ test("owner creates a group, invites a friend, manages roles and revokes a link"
   await expect(friend).toHaveURL(new RegExp(`${groupUrl}$`));
   await expect(friend.getByRole("heading", { name: "Go-Kart Crew" })).toBeVisible();
 
-  // The used link no longer admits anyone, but sends an existing member to the group.
+  // The single-use link is now spent; opening it again says so.
   await friend.goto(invitePath);
   await expect(friend.getByText("This invitation has already been used")).toBeVisible();
 
@@ -100,6 +100,25 @@ test("owner creates a group, invites a friend, manages roles and revokes a link"
   // The new admin can now open the invitations screen.
   await friend.goto(`${groupUrl}/group/invites`);
   await expect(friend.getByRole("heading", { name: "Invitations", exact: true })).toBeVisible();
+
+  // Signing in with the emailed link (instead of the typed code) works on the device that
+  // opens it, and returns the person to the invitation they came from.
+  const linkInvite = await createInviteLink(owner, groupUrl);
+  const viaLink = await newPage(browser);
+  await viaLink.goto(linkInvite);
+  await viaLink.getByRole("link", { name: "Sign in to join" }).click();
+  const linkSince = await requestCode(viaLink, "link@test.dev");
+  await viaLink.goto(await latestLink("link@test.dev", linkSince));
+  await viaLink.getByRole("button", { name: "Continue" }).click();
+  await expect(viaLink).toHaveURL(new RegExp(`${linkInvite}$`));
+  await viaLink.getByRole("button", { name: "Join Go-Kart Crew" }).click();
+  await expect(viaLink).toHaveURL(new RegExp(`${groupUrl}$`));
+
+  // The link is single-use: opening it again does not sign anyone in.
+  const replay = await newPage(browser);
+  await replay.goto(await latestLink("link@test.dev", linkSince));
+  await replay.getByRole("button", { name: "Continue" }).click();
+  await expect(replay.getByText("That link has expired or was already used")).toBeVisible();
 
   // 6. A stranger sees the same "check your inbox" screen but is sent nothing.
   const stranger = await newPage(browser);

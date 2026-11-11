@@ -102,8 +102,9 @@ e2e/                   browser test
 The app has only been run locally. To put it online you will need:
 
 1. A Supabase project. Run `supabase link` and `supabase db push` to apply the migrations.
-2. In Supabase Auth settings: disable sign-ups, set the site URL and redirect URLs to your domain,
-   install `supabase/templates/magic_link.html` as the Magic Link email template, and configure an
+2. In Supabase Auth settings: disable sign-ups, set the site URL, allow-list
+   `https://<your-domain>/**` as a redirect URL (the sign-in link breaks without it), set the
+   minimum interval between emails to 60 seconds, install `supabase/templates/magic_link.html` as the Magic Link email template, and configure an
    email (SMTP) provider, since the built-in one is limited to a few emails per hour.
 3. A Vercel project with the variables above (your own domain for `NEXT_PUBLIC_APP_URL`, your own
    address for `BOOTSTRAP_EMAIL`).
@@ -113,8 +114,20 @@ The app has only been run locally. To put it online you will need:
 - Sign-in links open in Safari, not in the installed Home Screen app. That is why the email also
   carries a code you can type into the app.
 - Dark mode follows the device setting; there is no in-app switch.
-- Request limits (5 sign-in codes per email and 20 per network address in 15 minutes) trust the
-  `x-forwarded-for` header, which is correct behind Vercel but not behind an arbitrary proxy.
+- Sign-in code requests are limited to 5 per email address and 20 per network address in 15
+  minutes, and one invitation link can start at most 60 new accounts a day. The network address
+  comes from the hosting proxy's `x-real-ip` / last `x-forwarded-for` entry, which is right on
+  Vercel; behind a different proxy, check which header it sets.
+- An account is created when a code is requested with a valid invitation, before the code is
+  used. Until someone signs in, that account cannot get a code without a live invitation, and it
+  is deleted after an hour if it was never used.
+- Residual risk: Supabase's own auth endpoint is reachable with the public key. Someone calling
+  it directly can learn whether an email has an account and can request codes for a known address
+  (at most one per 60 seconds). They cannot sign in or register. Turning on CAPTCHA in the hosted
+  Supabase project closes this.
+- Opening an old, used invitation link shows "already used" even to someone who is in the group.
+- If a person's email address is changed in Supabase directly, their profile keeps the old one.
+  The app offers no way to change email yet.
 
 ## What's next
 

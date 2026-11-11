@@ -147,8 +147,13 @@ begin
     raise exception using errcode = 'P0001', message = 'invite_used';
   end if;
 
+  -- "on conflict" covers the same person accepting two links to one group at the same moment.
   insert into public.group_members (group_id, user_id, role)
-  values (v_inv.group_id, v_user, 'member');
+  values (v_inv.group_id, v_user, 'member')
+  on conflict (group_id, user_id) do nothing;
+  if not found then
+    return v_inv.group_id;
+  end if;
 
   update public.group_invitations set uses = uses + 1 where id = v_inv.id;
 
