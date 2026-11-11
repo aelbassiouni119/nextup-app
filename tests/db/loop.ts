@@ -142,3 +142,79 @@ export async function loopAtWeekZero(n: number): Promise<Loop & { round: Round; 
   const round = await currentRound(g.group);
   return { ...g, round, organizer: userById(g, round.organizer_id) };
 }
+
+// --- Proposal helpers ------------------------------------------------------------------------
+
+export type ProposalFields = Partial<{
+  title: string;
+  description: string;
+  starts_at: string | null;
+  ends_at: string | null;
+  location: string;
+  map_url: string;
+  event_url: string;
+  cost_per_person: number;
+  currency: string;
+  notes: string;
+}>;
+
+/** A complete, valid proposal: go-karting ten days from the database's current time. */
+export async function goKarting(overrides: ProposalFields = {}): Promise<ProposalFields> {
+  const start = new Date((await dbNow()).getTime() + 10 * 24 * 3_600_000);
+  return {
+    title: "Go-karting",
+    description: "Indoor track, two heats and a final.",
+    starts_at: start.toISOString(),
+    ends_at: new Date(start.getTime() + 2 * 3_600_000).toISOString(),
+    location: "Kartbahn Zürich, Hardstrasse 1",
+    event_url: "https://example.com/booking",
+    cost_per_person: 35,
+    currency: "EUR",
+    ...overrides,
+  };
+}
+
+export const saveDraft = (user: TestUser, roundId: string, fields: ProposalFields) =>
+  user.client.rpc("save_proposal_draft", { p_round: roundId, p_fields: fields });
+
+/** Saves a draft and submits it for voting. Returns the proposal and its ballot. */
+export async function propose(
+  user: TestUser,
+  roundId: string,
+  overrides: ProposalFields = {},
+): Promise<{ proposal: string; ballot: string }> {
+  const draft = await saveDraft(user, roundId, await goKarting(overrides));
+  if (draft.error) throw new Error(draft.error.message);
+  const submitted = await user.client.rpc("submit_proposal", { p_proposal: draft.data });
+  if (submitted.error) throw new Error(submitted.error.message);
+  return { proposal: draft.data, ballot: submitted.data };
+}
+
+export async function proposalRow(id: string) {
+  const { data, error } = await admin.from("activity_proposals").select("*").eq("id", id).single();
+  if (error) throw error;
+  return data;
+}
+
+export async function eventOfRound(roundId: string) {
+  const { data } = await admin.from("events").select("*").eq("round_id", roundId).maybeSingle();
+  return data;
+}
+
+export async function attendees(eventId: string): Promise<Record<string, string>> {
+  const { data } = await admin.from("event_attendees").select("user_id, status").eq("event_id", eventId);
+  return Object.fromEntries(data!.map((a) => [a.user_id, a.status]));
+}
+
+export async function notificationsOf(user: TestUser, kind?: string) {
+  let query = admin.from("notifications").select("kind, title, body, link").eq("user_id", user.id);
+  if (kind) query = query.eq("kind", kind);
+  const { data } = await query.order("created_at");
+  return data!;
+}
+
+export async function roundRow(id: string): Promise<Round> {
+  const { data, error } = await admin.from("weekly_rounds").select("*").eq("id", id).single();
+  if (error) throw error;
+  return data as Round;
+}
