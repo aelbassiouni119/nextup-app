@@ -1,15 +1,16 @@
-**Standing:** Phase 1 (Foundation) built on branch `phase-1-foundation`; all checks green; independent whole-branch review in progress. Phases 2-5 not started.
+**Standing:** Phase 1 (Foundation) finished and reviewed on branch `phase-1-foundation` (not merged to `main`). Phases 2-5 not started.
 
 **Done recently:**
 - Invite-only email-code sign-in, groups, roles, invitations, profiles + avatars, app shell/PWA manifest
-- 87 unit/database tests + 1 browser end-to-end test passing against local Supabase (ports 553xx)
-- README with run/test/deploy notes
+- Independent review: 5 Important findings fixed (ownership races, sign-in hardening, security tests)
+- Gate green: lint, typecheck, 104 unit/db tests, 1 browser e2e, build (local Supabase, ports 553xx)
 
 **Next:**
-- Apply review findings, then merge `phase-1-foundation` into `main` (owner decides)
+- Merge `phase-1-foundation` into `main` once the owner agrees
 - Write and execute the Phase 2 plan: rotation, voting, absence requests, suspensions, stats, calendar
+- Deferred minors listed in docs/superpowers/plans/2026-11-11-phase-1-ledger.md
 
 **Blocked / needs the user:**
-- Decide how to finish the branch (merge to main) after the review
-- Hosted Supabase project + SMTP provider needed before deploying (not needed for Phase 2)
+- Merge decision for the branch
+- Hosted Supabase project + SMTP provider before deploying (not needed for Phase 2)
 - Never touch ~/next-up (someone else's)
