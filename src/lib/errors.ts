@@ -1,0 +1,24 @@
+export const DEFAULT_MESSAGE = "Something went wrong. Try again.";
+
+/** What the person sees for each error code raised by the database functions and API routes. */
+const MESSAGES: Record<string, string> = {
+  forbidden: "You don't have permission to do that.",
+  unauthenticated: "Sign in to continue.",
+  invalid_input: "Some of that doesn't look right. Check the fields and try again.",
+  rate_limited: "Too many attempts. Wait a few minutes and try again.",
+  invite_invalid: "This invitation link isn't valid. Ask for a new one.",
+  invite_revoked: "This invitation was revoked.",
+  invite_expired: "This invitation has expired. Ask for a new one.",
+  invite_used: "This invitation has already been used. Ask for a new one.",
+  invite_wrong_email: "This invitation was sent to a different email address.",
+  invalid_timezone: "Pick a timezone from the list.",
+  owner_required: "A group always needs its owner. Transfer ownership first.",
+  too_many_groups: "You've created a lot of groups today. Try again tomorrow.",
+  not_a_member: "That person isn't in this group.",
+  file_too_large: "That image is too large. The limit is 8 MB.",
+  unsupported_image: "Use a JPEG, PNG or WebP image.",
+};
+
+export function messageFor(code: string | null | undefined): string {
+  return (code && MESSAGES[code]) || DEFAULT_MESSAGE;
+}
