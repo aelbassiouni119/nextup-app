@@ -218,3 +218,25 @@ export async function roundRow(id: string): Promise<Round> {
   if (error) throw error;
   return data as Round;
 }
+
+// --- Accountability helpers ------------------------------------------------------------------
+
+export const enforceDeadlines = () => sql`select public.enforce_proposal_deadlines()`;
+export const closeWeeks = () => sql`select public.close_ended_weeks()`;
+
+export async function suspensions(group: string) {
+  const { data } = await admin.from("member_suspensions").select("user_id, reason, starts_at, ends_at").eq("group_id", group);
+  return data!;
+}
+
+export async function statsFor(viewer: TestUser, group: string) {
+  const { data, error } = await viewer.client.rpc("group_member_stats", { p_group: group });
+  if (error) throw new Error(error.message);
+  return Object.fromEntries((data as { user_id: string }[]).map((row) => [row.user_id, row])) as Record<
+    string,
+    { organized: number; attended: number; excused: number; missed: number; not_verified: number; proposals_missed: number; suspended_until: string | null }
+  >;
+}
+
+/** Tuesday 20:05 of week `n`: five minutes after the default proposal deadline. */
+export const afterDeadline = (n: number) => monday(n, 44, 5);
