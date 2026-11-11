@@ -29,7 +29,7 @@ export const getMyGroups = cache(async (): Promise<(Group & { role: Role })[]> =
   const supabase = await createClient();
   const { data } = await supabase
     .from("group_members")
-    .select("role, joined_at, groups (id, name, description, timezone, currency, created_at)")
+    .select("role, joined_at, groups (id, name, description, timezone, currency, created_at, loop_started_at, week_start_dow, week_start_time, proposal_deadline_hours, voting_hours, resubmit_hours, suspension_days)")
     .eq("user_id", me.id)
     .order("joined_at");
 

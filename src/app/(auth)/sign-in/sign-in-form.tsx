@@ -1,19 +1,31 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/browser";
 
-type Props = { inviteToken?: string; next: string; linkExpired: boolean };
+type Props = {
+  inviteToken?: string;
+  next: string;
+  linkExpired: boolean;
+  /** Local development only: fetch the emailed code and fill it in. */
+  showDevCode?: boolean;
+};
 
-export function SignInForm({ inviteToken, next, linkExpired }: Props) {
+export function SignInForm({ inviteToken, next, linkExpired, showDevCode = false }: Props) {
   const router = useRouter();
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
+  // Read from the field itself: text typed before the page finished loading is in the
+  // input but not yet in React's state.
+  const emailInput = useRef<HTMLInputElement>(null);
+  const typedEmail = () => emailInput.current?.value.trim() ?? email.trim();
   const [code, setCode] = useState("");
+  const [requestedAt, setRequestedAt] = useState<number | null>(null);
+  const [devCode, setDevCode] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(
     linkExpired ? "That link has expired or was already used. Request a new code." : null,
@@ -21,19 +33,27 @@ export function SignInForm({ inviteToken, next, linkExpired }: Props) {
 
   async function requestCode(event: FormEvent) {
     event.preventDefault();
+    const address = typedEmail();
+    if (!address) {
+      setError("Enter your email address.");
+      return;
+    }
+    setEmail(address);
     setPending(true);
     setError(null);
     try {
       const response = await fetch("/api/v1/auth/request-code", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, inviteToken, next }),
+        body: JSON.stringify({ email: address, inviteToken, next }),
       });
       if (response.status === 429) {
         setError("Too many attempts. Wait a few minutes and try again.");
       } else if (!response.ok) {
         setError("Enter a valid email address.");
       } else {
+        setDevCode(null);
+        setRequestedAt(Date.now() - 2000);
         setStep("code");
       }
     } catch {
@@ -66,6 +86,38 @@ export function SignInForm({ inviteToken, next, linkExpired }: Props) {
     router.refresh();
   }
 
+  // Local development only: the code was "emailed" to the mail catcher on this machine.
+  // Fetch it and fill it in, so there is no inbox to open. The endpoint is a 404 anywhere else.
+  useEffect(() => {
+    if (!showDevCode || step !== "code" || requestedAt === null || devCode) return;
+    let cancelled = false;
+    let attempts = 0;
+
+    async function poll() {
+      attempts += 1;
+      try {
+        const query = new URLSearchParams({ email: email.trim().toLowerCase(), since: String(requestedAt) });
+        const response = await fetch(`/api/v1/auth/dev-code?${query}`);
+        const payload = response.ok ? await response.json() : { code: null };
+        if (cancelled) return;
+        if (payload.code) {
+          setDevCode(payload.code);
+          setCode(payload.code);
+          return;
+        }
+      } catch {
+        // Try again below.
+      }
+      if (!cancelled && attempts < 20) timer = setTimeout(poll, 500);
+    }
+
+    let timer = setTimeout(poll, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [showDevCode, step, requestedAt, devCode, email]);
+
   if (step === "email") {
     return (
       <form onSubmit={requestCode} className="space-y-4" noValidate>
@@ -73,6 +125,7 @@ export function SignInForm({ inviteToken, next, linkExpired }: Props) {
           <Label htmlFor="email">Email</Label>
           <Input
             id="email"
+            ref={emailInput}
             name="email"
             type="email"
             inputMode="email"
@@ -90,15 +143,20 @@ export function SignInForm({ inviteToken, next, linkExpired }: Props) {
             {error}
           </p>
         )}
-        <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={pending || !email}>
+        <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={pending}>
           {pending ? "Sending…" : "Send code"}
         </Button>
         <Button
           type="button"
           variant="ghost"
           className="h-11 w-full"
-          disabled={!email}
           onClick={() => {
+            const address = typedEmail();
+            if (!address) {
+              setError("Enter your email address first.");
+              return;
+            }
+            setEmail(address);
             setError(null);
             setStep("code");
           }}
@@ -132,6 +190,13 @@ export function SignInForm({ inviteToken, next, linkExpired }: Props) {
           aria-describedby={error ? "form-error" : undefined}
         />
       </div>
+      {showDevCode && (
+        <p role="status" className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">
+          {devCode
+            ? `Local development: code ${devCode} filled in for you. Just press Sign in.`
+            : "Local development: fetching the code for you…"}
+        </p>
+      )}
       {error && (
         <p id="form-error" role="alert" className="text-sm text-destructive">
           {error}

@@ -15,6 +15,13 @@ export type Group = {
   timezone: string;
   currency: string;
   created_at: string;
+  loop_started_at: string | null;
+  week_start_dow: number;
+  week_start_time: string;
+  proposal_deadline_hours: number;
+  voting_hours: number;
+  resubmit_hours: number;
+  suspension_days: number;
 };
 
 export type Member = { role: Role; joined_at: string; profile: Profile; avatarUrl: string | null };

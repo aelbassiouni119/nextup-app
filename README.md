@@ -3,13 +3,15 @@
 A private app for friend groups. Every week one member is picked to plan an activity, the group
 votes on it, and once it is approved everyone is expected to show up.
 
-**Status: Phase 1 of 5 (Foundation) is built.** You can sign in, create groups, invite people and
-manage members. The weekly rotation, voting, photos, check-in and notifications are later phases
-(see [What's next](#whats-next)).
+**Status: Phases 1 and 2 of 5 are built.** Groups, invitations and the whole weekly loop work:
+rotation, proposals, voting, mandatory attendance with voted absences, suspensions, stats, calendar
+and in-app notifications. Photos, QR check-in, push notifications, the ideas bank and the yearly
+recap are later phases (see [What's next](#whats-next)).
 
 - Design: [`docs/superpowers/specs/2026-11-11-next-up-design.md`](docs/superpowers/specs/2026-11-11-next-up-design.md)
 - Original brief: [`docs/superpowers/specs/master-prompt.md`](docs/superpowers/specs/master-prompt.md)
 - Phase 1 plan: [`docs/superpowers/plans/2026-11-11-phase-1-foundation.md`](docs/superpowers/plans/2026-11-11-phase-1-foundation.md)
+- Phase 2 plan: [`docs/superpowers/plans/2026-11-12-phase-2-core-loop.md`](docs/superpowers/plans/2026-11-12-phase-2-core-loop.md)
 
 ## What works today
 
@@ -29,6 +31,55 @@ manage members. The weekly rotation, voting, photos, check-in and notifications 
   (Row Level Security), not just in the UI: a group you are not in looks like it does not exist.
 - **Installable.** Works as a Home Screen app on iPhone (web app manifest, safe areas, dark mode).
 
+## The weekly loop
+
+Once an admin starts the rotation (3 members minimum), this runs by itself:
+
+1. **Monday 08:00** (group time): one member is picked at random. Everyone gets a turn before
+   anyone goes twice; the upcoming order is hidden.
+2. **By Tuesday 20:00** the organizer proposes an activity (title, date, place, cost, link).
+   Drafts are saved. The date can be any future day.
+3. **The group votes for 48 hours.** It passes with more than half of *all* eligible members, so
+   not voting counts against it. Rejected? The organizer has 24 hours for another idea.
+4. **Approved: everyone is expected.** To skip, a member asks the group with a reason and the
+   others vote. Approved means excused.
+5. **Event day:** the organizer marks who came and closes the event (it also closes by itself a
+   day later). If attendance was taken, anyone unmarked is "missed"; if not, "not verified".
+
+Around that:
+
+- **Volunteering.** Anyone can ask to organize the week instead; the group votes. The replaced
+  organizer keeps their turn for later.
+- **Swaps.** The organizer can hand the week to a member who agrees.
+- **Missing the proposal deadline** pauses the organizer's vote for 1 or 2 weeks and is counted in
+  the stats. The week opens for anyone to take (24 hours, no penalty for trying).
+- **Moving or cancelling** an approved event needs a group vote. Small details can be edited freely.
+- **Stats** per member (organized, came, excused, missed, missed proposals) are visible to the
+  whole group, sorted by name, never ranked.
+- **Skipping a week** (holidays) and all timings are in Group → Settings.
+- **Calendar** with month and list views; any event downloads as an `.ics` file.
+- **Notifications** inside the app, with an unread count on the bell.
+
+### How it keeps running
+
+A job inside the database (`pg_cron`, every 5 minutes) calls `run_due_jobs()`: it closes votes,
+enforces deadlines, records missed weeks, closes finished events, picks the week's organizer and
+sends reminders. Every step is safe to repeat. A step that fails is written to `job_failures` and
+the others still run. Nobody has to open the app.
+
+### Trying a whole week in a minute (local only)
+
+The database has a clock offset that only the server can change, so you can jump ahead:
+
+```bash
+# jump to a moment and run the scheduled work once
+psql "$DATABASE_URL" -c "insert into app_clock (id, offset_seconds) values (true, extract(epoch from ('2027-01-04 08:05+01'::timestamptz - now()))) on conflict (id) do update set offset_seconds = excluded.offset_seconds; select run_due_jobs();"
+# back to real time
+psql "$DATABASE_URL" -c "delete from app_clock;"
+```
+
+In production the offset stays at zero.
+
 ## Run it locally
 
 You need Node 20+, Docker Desktop (running) and the Supabase CLI.
@@ -37,13 +88,16 @@ You need Node 20+, Docker Desktop (running) and the Supabase CLI.
 npm install
 supabase start        # local Postgres, auth, storage and a mail inbox, all in Docker
 npm run env:local     # writes .env.local from the running stack
-npm run dev           # http://localhost:3000
+npm run dev           # http://localhost:3210
 ```
 
 **Signing in the first time.** `.env.local` sets `BOOTSTRAP_EMAIL=owner@test.dev`. Enter that
-address on the sign-in page, then open the local inbox at <http://127.0.0.1:55324> to read the
-code. The bootstrap address only works while the database has no groups. After that, everyone
-joins by invitation.
+address on the sign-in page. In local development the code is fetched from the local inbox and
+filled in for you, so you only press Sign in. (The inbox itself is at <http://127.0.0.1:55324>.
+A deployed app never does this: it emails the code.) The bootstrap address only works while the
+database has no groups. After that, everyone joins by invitation.
+
+The app runs on port **3210**, not 3000, so it never collides with another project's dev server.
 
 **Demo data (optional).** `npm run seed:demo` creates an invented group, "The Thursday Club", with
 six fictional members. Sign in as `mara@demo.nextup.test` (the owner). Because a group then exists,
@@ -61,8 +115,11 @@ npm run typecheck
 npm run lint
 ```
 
-The database tests create real users and call the real database functions; they check group
-isolation, invitation rules (including two people racing for one link) and role rules. Both test
+The database tests create real users and call the real database functions: group isolation,
+invitations, roles, and the whole weekly loop (majority rule, rotation fairness, daylight-saving
+weeks, deadlines, suspensions, volunteers, absences, attendance, the job runner). The browser tests
+walk two full scenarios, including ten friends through a complete week. Running the tests pauses
+the 5-minute job; `npm run db:reset` (or the end of `npm test`) switches it back on. Both test
 commands refuse to run against anything but local Supabase.
 
 ## How it is built
@@ -114,6 +171,9 @@ The app has only been run locally. To put it online you will need:
 - Sign-in links open in Safari, not in the installed Home Screen app. That is why the email also
   carries a code you can type into the app.
 - Dark mode follows the device setting; there is no in-app switch.
+- Attendance is marked by hand by the organizer for now. QR check-in comes in Phase 4.
+- Notifications are in-app only for now; push to the phone comes in Phase 4.
+- Loop setting changes apply from the next week; deadlines already running keep their time.
 - Sign-in code requests are limited to 5 per email address and 20 per network address in 15
   minutes, and one invitation link can start at most 60 new accounts a day. The network address
   comes from the hosting proxy's `x-real-ip` / last `x-forwarded-for` entry, which is right on
@@ -133,7 +193,6 @@ The app has only been run locally. To put it online you will need:
 
 | Phase | Contents |
 | --- | --- |
-| 2. Core loop | Weekly organizer rotation, volunteers, proposals, majority voting, mandatory attendance with voted absence requests, voting suspension for organizers who miss the deadline, stats, calendar, in-app notifications |
 | 3. Memories | Photo uploads, galleries, timeline, passkey-protected hidden gallery |
 | 4. Check-in and push | Rotating QR check-in, manual backup, push notifications, iPhone install guide |
 | 5. Extras | Ideas bank, yearly recap, Apple Shared Album link, account export and deletion, native iOS feasibility notes |
