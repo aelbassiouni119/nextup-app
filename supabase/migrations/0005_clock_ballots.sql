@@ -9,7 +9,7 @@
 
 create table public.app_clock (
   id             boolean primary key default true check (id),
-  offset_seconds bigint not null default 0
+  offset_seconds double precision not null default 0
 );
 
 alter table public.app_clock enable row level security;

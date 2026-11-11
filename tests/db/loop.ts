@@ -6,7 +6,7 @@ export async function setClock(iso: string | Date): Promise<void> {
   const target = new Date(iso).toISOString();
   await sql`
     insert into public.app_clock (id, offset_seconds)
-    values (true, extract(epoch from (${target}::timestamptz - now()))::bigint)
+    values (true, extract(epoch from (${target}::timestamptz - now())))
     on conflict (id) do update set offset_seconds = excluded.offset_seconds`;
 }
 
@@ -75,4 +75,70 @@ export async function voteAll(users: TestUser[], ballotId: string, choice: boole
     status = data;
   }
   return status;
+}
+
+// --- Rotation helpers ------------------------------------------------------------------------
+
+/** Monday 08:00 Europe/Zurich (winter time) of week `n`, counting from Monday 4 January 2027. */
+export function monday(n: number, hour = 8, minute = 0): Date {
+  return new Date(Date.UTC(2027, 0, 4 + 7 * n, hour - 1, minute));
+}
+
+export async function startLoop(g: Loop): Promise<void> {
+  const { error } = await g.users[0].client.rpc("start_loop", { p_group: g.group });
+  if (error) throw new Error(error.message);
+}
+
+/** Which job function `runJobsAt` calls. Task 8 switches this to the full runner. */
+const JOB = "start_due_rounds";
+
+/** Moves the clock to `at` and runs the scheduled work once. */
+export async function runJobsAt(at: string | Date): Promise<void> {
+  await setClock(at);
+  await runJobs();
+}
+
+export async function runJobs(): Promise<void> {
+  await sql.unsafe(`select public.${JOB}()`);
+}
+
+export type Round = {
+  id: string;
+  week_start: string;
+  starts_at: string;
+  ends_at: string;
+  organizer_id: string | null;
+  original_organizer_id: string;
+  status: string;
+  proposal_deadline: string;
+  claimed: boolean;
+  attempts: number;
+  miss_reason: string | null;
+};
+
+export async function rounds(group: string): Promise<Round[]> {
+  const { data, error } = await admin.from("weekly_rounds").select("*").eq("group_id", group).order("week_start");
+  if (error) throw error;
+  return data as Round[];
+}
+
+export async function currentRound(group: string): Promise<Round> {
+  const all = await rounds(group);
+  if (all.length === 0) throw new Error("no round yet");
+  return all[all.length - 1];
+}
+
+export function userById(g: Loop, id: string | null): TestUser {
+  const user = g.users.find((u) => u.id === id);
+  if (!user) throw new Error(`no test user ${id}`);
+  return user;
+}
+
+/** A group of `n` with the loop started; the first round (week 0) already exists. */
+export async function loopAtWeekZero(n: number): Promise<Loop & { round: Round; organizer: TestUser }> {
+  const g = await groupOf(n);
+  await startLoop(g);
+  await runJobsAt(monday(0, 8, 5));
+  const round = await currentRound(g.group);
+  return { ...g, round, organizer: userById(g, round.organizer_id) };
 }
