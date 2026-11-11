@@ -63,17 +63,19 @@ export async function loadBallots(ids: (string | null)[], meId: string): Promise
 export type VolunteerRequestView = { id: string; userId: string; ballot: BallotView | undefined };
 export type SwapRequestView = { id: string; fromUser: string; toUser: string };
 
-/** Everything about the group's latest week. */
-export const getWeek = cache(async (groupId: string, meId: string) => {
+/**
+ * Everything about one week of the group: the latest one, or the round asked for.
+ * (A vote can outlive its week, so last week's round must stay reachable.)
+ */
+export const getWeek = cache(async (groupId: string, meId: string, roundId?: string) => {
   const supabase = await createClient();
 
-  const { data: roundRow } = await supabase
-    .from("weekly_rounds")
-    .select(ROUND_COLUMNS)
-    .eq("group_id", groupId)
-    .order("week_start", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const isUuid = !!roundId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roundId);
+  const query = supabase.from("weekly_rounds").select(ROUND_COLUMNS).eq("group_id", groupId);
+  const { data: roundRow } = await (isUuid
+    ? query.eq("id", roundId)
+    : query.order("week_start", { ascending: false }).limit(1)
+  ).maybeSingle();
   const round = roundRow as Round | null;
 
   if (!round) {
@@ -117,6 +119,17 @@ export const getWeek = cache(async (groupId: string, meId: string) => {
     event: (eventRow.data ?? null) as EventRow | null,
   };
 });
+
+/** Earlier weeks whose idea is still being voted on, with that idea's title. */
+export async function getOpenEarlierRounds(groupId: string, latestRoundId: string | undefined) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("activity_proposals")
+    .select("round_id, title")
+    .eq("group_id", groupId)
+    .eq("status", "voting");
+  return (data ?? []).filter((p) => p.round_id !== latestRoundId) as { round_id: string; title: string | null }[];
+}
 
 /** The next upcoming event of the group, with how many people are expected or excused. */
 export async function getNextEvent(groupId: string) {

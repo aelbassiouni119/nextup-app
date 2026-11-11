@@ -104,3 +104,15 @@ export function zonedParts(date: Date, timeZone: string): { date: string; time: 
   const { raw } = numericParts(date, timeZone);
   return { date: `${raw.year}-${raw.month}-${raw.day}`, time: `${raw.hour}:${raw.minute}` };
 }
+
+/**
+ * A short label for a link: the site name. Falls back to the text itself when it is not a
+ * valid address, so a malformed stored link can never break the page that shows it.
+ */
+export function linkLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "") || url;
+  } catch {
+    return url;
+  }
+}

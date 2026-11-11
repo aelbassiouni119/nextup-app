@@ -34,9 +34,9 @@ test("a missing end time defaults to two hours", () => {
 
 test("commas, semicolons, backslashes and newlines are escaped", () => {
   const ics = lines(eventToIcs({ ...event, title: "Dinner; drinks, maybe\\more", description: "Line one\nLine two" }));
-  expect(ics).toContain("SUMMARY:Dinner\; drinks\\, maybe\\\\more");
-  expect(ics).toContain("DESCRIPTION:Line one\\nLine two");
-  expect(ics).toContain("LOCATION:Kartbahn Zürich\\, Hardstrasse 1");
+  expect(ics).toContain(String.raw`SUMMARY:Dinner\; drinks\, maybe\\more`);
+  expect(ics).toContain(String.raw`DESCRIPTION:Line one\nLine two`);
+  expect(ics).toContain(String.raw`LOCATION:Kartbahn Zürich\, Hardstrasse 1`);
 });
 
 test("empty fields are left out", () => {

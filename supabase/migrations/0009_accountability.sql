@@ -15,7 +15,7 @@ as $$
   select false;
 $$;
 
-create function public.enforce_proposal_deadlines()
+create function public.enforce_proposal_deadlines(p_group uuid default null)
 returns int
 language plpgsql security definer
 set search_path = public, extensions
@@ -29,6 +29,7 @@ begin
   for v_round in
     select * from public.weekly_rounds
      where status = 'awaiting_proposal' and proposal_deadline <= public.app_now()
+       and (p_group is null or group_id = p_group)
   loop
     perform public.lock_group(v_round.group_id);
     -- Re-read under the lock: a proposal may have been submitted in the meantime.
@@ -125,7 +126,7 @@ end;
 $$;
 
 -- Records weeks that ended without an approved activity.
-create function public.close_ended_weeks()
+create function public.close_ended_weeks(p_group uuid default null)
 returns int
 language plpgsql security definer
 set search_path = public, extensions
@@ -138,12 +139,15 @@ begin
   for v_round in
     select * from public.weekly_rounds
      where ends_at <= public.app_now() and status in ('abandoned', 'awaiting_proposal')
+       and (p_group is null or group_id = p_group)
   loop
     perform public.lock_group(v_round.group_id);
     select * into v_round from public.weekly_rounds where id = v_round.id;
     continue when v_round.status not in ('abandoned', 'awaiting_proposal');
     -- A first proposal that is merely late is handled (and penalised) by the deadline check.
     continue when v_round.status = 'awaiting_proposal' and v_round.attempts = 0;
+    -- Likewise a resubmission that is overdue: that is a missed deadline, not "all rejected".
+    continue when v_round.status = 'awaiting_proposal' and v_round.proposal_deadline <= public.app_now();
 
     v_reason := case
       when v_round.status = 'awaiting_proposal' then 'all_rejected'
@@ -155,8 +159,7 @@ begin
     delete from public.activity_proposals where round_id = v_round.id and status = 'draft';
 
     update public.weekly_rounds
-       set status = 'missed', miss_reason = v_reason, organizer_id = coalesce(organizer_id, null),
-           closed_at = public.app_now()
+       set status = 'missed', miss_reason = v_reason, closed_at = public.app_now()
      where id = v_round.id;
 
     perform public.notify_group(v_round.group_id, 'week_missed',
@@ -221,8 +224,8 @@ end;
 $$;
 
 revoke execute on function public.deadline_is_paused(uuid) from public, anon, authenticated;
-revoke execute on function public.enforce_proposal_deadlines() from public, anon, authenticated;
-revoke execute on function public.close_ended_weeks() from public, anon, authenticated;
+revoke execute on function public.enforce_proposal_deadlines(uuid) from public, anon, authenticated;
+revoke execute on function public.close_ended_weeks(uuid) from public, anon, authenticated;
 
 revoke execute on function public.claim_round(uuid) from public, anon;
 revoke execute on function public.group_member_stats(uuid) from public, anon;

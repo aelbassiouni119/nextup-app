@@ -49,10 +49,12 @@ function Voters({ ballot, members }: { ballot: BallotView; members: Member[] }) 
   );
 }
 
-export default async function WeekPage({ params }: PageProps<"/g/[groupId]/week">) {
-  const { groupId } = await params;
+export default async function WeekPage({ params, searchParams }: PageProps<"/g/[groupId]/week">) {
+  const [{ groupId }, query] = await Promise.all([params, searchParams]);
   const { me, group, role, members } = await getGroupContext(groupId);
-  const [now, week] = await Promise.all([getNow(), getWeek(group.id, me.id)]);
+  // ?round=<id> opens an earlier week, for a vote that is still running after its week ended.
+  const requested = typeof query.round === "string" ? query.round : undefined;
+  const [now, week] = await Promise.all([getNow(), getWeek(group.id, me.id, requested)]);
   const { round, proposals, current, ballot, volunteers, swap, event, ballots } = week;
   const base = `/g/${group.id}`;
   const name = (id: string | null | undefined) =>
@@ -82,7 +84,7 @@ export default async function WeekPage({ params }: PageProps<"/g/[groupId]/week"
   return (
     <>
       <PageHeader
-        title="This week"
+        title={requested && weekIsOver ? "Earlier week" : "This week"}
         subtitle={`Week of ${formatDay(new Date(round.starts_at), group.timezone)} · ${
           round.organizer_id ? `${iOrganize ? "You organize" : `${name(round.organizer_id)} organizes`}` : "Open for anyone"
         }`}

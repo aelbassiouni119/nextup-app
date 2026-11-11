@@ -419,7 +419,7 @@ end;
 $$;
 
 -- Time-based event work (called by the scheduled job).
-create function public.finalize_due_events()
+create function public.finalize_due_events(p_group uuid default null)
 returns int
 language plpgsql security definer
 set search_path = public, extensions
@@ -436,6 +436,7 @@ begin
       from public.ballots b
       join public.events e on e.status = 'upcoming' and e.starts_at <= public.app_now()
      where b.status = 'open'
+       and (p_group is null or b.group_id = p_group)
        and ((b.kind in ('event_change', 'event_cancel') and b.subject_id = e.id)
          or (b.kind = 'absence' and b.subject_id in (select r.id from public.absence_requests r where r.event_id = e.id)))
   loop
@@ -448,6 +449,7 @@ begin
     select id, group_id from public.events
      where status = 'upcoming'
        and coalesce(ends_at, starts_at + interval '4 hours') + interval '24 hours' <= public.app_now()
+       and (p_group is null or group_id = p_group)
   loop
     perform public.lock_group(v_event.group_id);
     perform public.finalize_event(v_event.id);
@@ -478,7 +480,7 @@ revoke execute on function public.open_event_ballot(uuid, text, jsonb, text) fro
 revoke execute on function public.resolve_event_change_ballot(uuid) from public, anon, authenticated;
 revoke execute on function public.resolve_event_cancel_ballot(uuid) from public, anon, authenticated;
 revoke execute on function public.finalize_event(uuid) from public, anon, authenticated;
-revoke execute on function public.finalize_due_events() from public, anon, authenticated;
+revoke execute on function public.finalize_due_events(uuid) from public, anon, authenticated;
 
 revoke execute on function public.request_absence(uuid, text) from public, anon;
 revoke execute on function public.update_event_details(uuid, jsonb) from public, anon;

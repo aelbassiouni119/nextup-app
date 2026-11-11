@@ -1,14 +1,16 @@
-**Standing:** Phase 1 merged into `main`. Phase 2 (core weekly loop) built on branch `phase-2-core-loop`; all checks green; independent review in progress.
+**Standing:** Phase 1 merged into `main`. Phase 2 (core weekly loop) finished and reviewed on branch `phase-2-core-loop` (not merged). Phases 3-5 not started.
 
 **Done recently:**
-- Whole weekly loop: rotation, proposals, voting, volunteers/swaps, absences, attendance, suspensions, stats, calendar/.ics, in-app notifications, 5-minute job
-- 250 unit/db tests + 2 browser scenarios passing (local Supabase, ports 553xx)
+- Whole weekly loop + review fixes (swap/deadline loopholes, late rounds, job isolation, reaching last week's vote)
+- 269 unit/db tests + 2 browser scenarios, lint, typecheck, build all pass
+- Dev server now on port 3210; browser tests on 3211; local sign-in code filled in automatically
 
 **Next:**
-- Apply review findings, then merge `phase-2-core-loop` into `main` (owner decides)
+- Merge `phase-2-core-loop` into `main` once the owner agrees
 - Phase 3 plan: photos, galleries, timeline, passkey vault
+- Deferred minors: docs/superpowers/plans/2026-11-12-phase-2-ledger.md
 
 **Blocked / needs the user:**
-- Merge decision after the review
-- Hosted Supabase + SMTP before deploying (not needed for Phase 3)
-- Never touch ~/next-up (someone else's)
+- Merge decision
+- A leftover dev server of this project (pid 62688) may still be on port 3000 next to ~/next-up's; I was not allowed to stop it
+- Never touch ~/next-up; never kill by port

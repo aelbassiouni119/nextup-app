@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { formatCountdown, formatMoney, formatWhen, zonedParts, zonedTimeToUtc } from "@/lib/format";
+import { formatCountdown, formatMoney, formatWhen, linkLabel, zonedParts, zonedTimeToUtc } from "@/lib/format";
 
 const from = new Date("2027-01-04T08:00:00Z");
 const after = (ms: number) => new Date(from.getTime() + ms);
@@ -44,4 +44,10 @@ test("the day the clocks change still converts correctly", () => {
   // 28 March 2027: 02:00 becomes 03:00 in Zurich.
   expect(zonedTimeToUtc("2027-03-28", "12:00", "Europe/Zurich").toISOString()).toBe("2027-03-28T10:00:00.000Z");
   expect(zonedTimeToUtc("2027-03-27", "12:00", "Europe/Zurich").toISOString()).toBe("2027-03-27T11:00:00.000Z");
+});
+
+test("a link is labelled with its site name, and a malformed one never throws", () => {
+  expect(linkLabel("https://www.example.com/booking?x=1")).toBe("example.com");
+  expect(linkLabel("http://a:b")).toBe("http://a:b");
+  expect(linkLabel("http://[")).toBe("http://[");
 });

@@ -14,7 +14,7 @@ export default async function globalSetup() {
   await clearMail();
 
   // The tests move the database clock and run the scheduled work themselves; the real
-  // five-minute job would fire in the middle of them. `npm run db:reset` switches it back on.
+  // five-minute job would fire in the middle of them. The teardown switches it back on.
   const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   await sql`select cron.alter_job(jobid, active := false) from cron.job where jobname = 'next-up-jobs'`;
   await sql.end();

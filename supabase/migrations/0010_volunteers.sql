@@ -25,8 +25,14 @@ create table public.organizer_swap_requests (
   to_user    uuid not null references public.profiles (id) on delete cascade,
   status     text not null default 'pending' check (status in ('pending', 'accepted', 'declined', 'cancelled')),
   created_at timestamptz not null default now(),
+  -- An unanswered request stops counting after a day (or when the week ends, if sooner).
+  expires_at timestamptz not null,
   decided_at timestamptz
 );
+
+-- The 12 hours of breathing room after a takeover vote or swap is settled are given once
+-- per round, so asking again and again cannot keep pushing the deadline out.
+alter table public.weekly_rounds add column grace_used boolean not null default false;
 
 create unique index one_pending_swap_per_round on public.organizer_swap_requests (round_id) where status = 'pending';
 
@@ -37,18 +43,23 @@ language sql stable security definer
 set search_path = public, extensions
 as $$
   select exists (select 1 from public.volunteer_requests where round_id = p_round and status = 'pending')
-      or exists (select 1 from public.organizer_swap_requests where round_id = p_round and status = 'pending');
+      or exists (select 1 from public.organizer_swap_requests
+                  where round_id = p_round and status = 'pending' and expires_at > public.app_now());
 $$;
 
--- After such a decision the organizer always has at least 12 hours left.
-create function public.grant_grace(p_round uuid)
+-- After such a decision the organizer has at least 12 hours left, counted from the moment
+-- it was settled (`p_from`). Given once per round, and never after the week has ended.
+create function public.grant_grace(p_round uuid, p_from timestamptz default null)
 returns void
 language sql security definer
 set search_path = public, extensions
 as $$
   update public.weekly_rounds
-     set proposal_deadline = greatest(proposal_deadline, public.app_now() + interval '12 hours')
-   where id = p_round and status = 'awaiting_proposal';
+     set proposal_deadline = greatest(proposal_deadline, coalesce(p_from, public.app_now()) + interval '12 hours'),
+         grace_used = true
+   where id = p_round and status = 'awaiting_proposal'
+     and not grace_used
+     and coalesce(p_from, public.app_now()) < ends_at;
 $$;
 
 -- Hands the round to `p_new`. `p_responsible` says whether they answer for the deadline
@@ -239,6 +250,10 @@ declare
   v_request uuid;
   v_name    text;
 begin
+  -- Too late to hand the week over: the deadline or the week itself has passed.
+  if public.app_now() >= v_round.proposal_deadline or public.app_now() >= v_round.ends_at then
+    raise exception using errcode = 'P0001', message = 'round_not_open';
+  end if;
   if p_to is null or p_to = auth.uid() then
     raise exception using errcode = 'P0001', message = 'invalid_input';
   end if;
@@ -249,8 +264,14 @@ begin
     raise exception using errcode = 'P0001', message = 'already_requested';
   end if;
 
-  insert into public.organizer_swap_requests (round_id, group_id, from_user, to_user)
-  values (p_round, v_round.group_id, auth.uid(), p_to)
+  if (select count(*) from public.organizer_swap_requests
+       where round_id = p_round and from_user = auth.uid()) >= 3 then
+    raise exception using errcode = 'P0001', message = 'too_many_requests';
+  end if;
+
+  insert into public.organizer_swap_requests (round_id, group_id, from_user, to_user, expires_at)
+  values (p_round, v_round.group_id, auth.uid(), p_to,
+          least(public.app_now() + interval '24 hours', v_round.ends_at))
   returning id into v_request;
 
   select display_name into v_name from public.profiles where id = auth.uid();
@@ -336,6 +357,34 @@ begin
 end;
 $$;
 
+-- Swap requests nobody answered (called by the scheduled job).
+create function public.expire_swap_requests(p_group uuid default null)
+returns int
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare
+  v_request public.organizer_swap_requests%rowtype;
+  v_count   int := 0;
+begin
+  for v_request in
+    select * from public.organizer_swap_requests
+     where status = 'pending' and expires_at <= public.app_now()
+       and (p_group is null or group_id = p_group)
+  loop
+    perform public.lock_group(v_request.group_id);
+    update public.organizer_swap_requests
+       set status = 'declined', decided_at = public.app_now()
+     where id = v_request.id and status = 'pending';
+    continue when not found;
+    -- Breathing room counts from when the request ran out, not from when the job noticed.
+    perform public.grant_grace(v_request.round_id, v_request.expires_at);
+    v_count := v_count + 1;
+  end loop;
+  return v_count;
+end;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- Admin override, for exceptional situations. Always logged and announced.
 -- ---------------------------------------------------------------------------
@@ -362,6 +411,10 @@ begin
   end if;
   if public.role_in_group(v_round.group_id, p_user) is null then
     raise exception using errcode = 'P0001', message = 'not_a_member';
+  end if;
+  -- "Appointing" the person who already has the week would only lift their deadline.
+  if p_user = v_round.organizer_id then
+    raise exception using errcode = 'P0001', message = 'invalid_input';
   end if;
 
   perform public.replace_organizer(p_round, p_user, false);
@@ -393,7 +446,8 @@ create policy "volunteer_requests: visible to members"
 create policy "organizer_swap_requests: visible to members"
   on public.organizer_swap_requests for select to authenticated using (public.is_member(group_id));
 
-revoke execute on function public.grant_grace(uuid) from public, anon, authenticated;
+revoke execute on function public.grant_grace(uuid, timestamptz) from public, anon, authenticated;
+revoke execute on function public.expire_swap_requests(uuid) from public, anon, authenticated;
 revoke execute on function public.replace_organizer(uuid, uuid, boolean) from public, anon, authenticated;
 revoke execute on function public.resolve_volunteer_ballot(uuid) from public, anon, authenticated;
 revoke execute on function public.pending_swap(uuid) from public, anon, authenticated;

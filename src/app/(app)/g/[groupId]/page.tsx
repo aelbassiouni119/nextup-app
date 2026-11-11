@@ -12,7 +12,7 @@ import { formatCountdown, formatDay, formatWhen } from "@/lib/format";
 import { loopStateOf } from "@/lib/loop-types";
 import { canManage } from "@/lib/types";
 import { getGroupContext } from "@/server/data/group";
-import { getMySuspension, getNextEvent, getNow, getWeek } from "@/server/data/loop";
+import { getMySuspension, getNextEvent, getNow, getOpenEarlierRounds, getWeek } from "@/server/data/loop";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -75,6 +75,7 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
     getMySuspension(group.id, me.id),
   ]);
   const { round, current, ballot, volunteers, draft } = week;
+  const earlier = await getOpenEarlierRounds(group.id, round?.id);
   const state = loopStateOf(round, true);
   const member = (id: string | null | undefined) => members.find((m) => m.profile.id === id);
   const organizer = member(round?.organizer_id);
@@ -101,6 +102,18 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
           </p>
         </div>
       )}
+
+      {earlier.map((open) => (
+        <Link
+          key={open.round_id}
+          href={`${base}/week?round=${open.round_id}`}
+          className="mb-4 block rounded-card bg-card p-5 active:bg-muted"
+        >
+          <p className="text-sm font-medium text-muted-foreground">Still voting from an earlier week</p>
+          <h2 className="mt-1 text-lg font-semibold tracking-tight">{open.title ?? "An idea"}</h2>
+          <p className="mt-1 text-[15px] font-medium text-primary">Open the vote</p>
+        </Link>
+      ))}
 
       {round ? (
         <OrganizerCard organizer={organizer} replaced={replaced} isMe={iOrganize} />
@@ -133,7 +146,7 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
                   <Link href={`${base}/propose`} className={primaryLink}>
                     {draft ? "Continue your draft" : "Propose an activity"}
                   </Link>
-                ) : myVolunteerRequest ? (
+                ) : weekIsOver ? null : myVolunteerRequest ? (
                   <Link href={`${base}/week`} className={buttonVariants({ variant: "outline", size: "lg", className: "h-12 w-full text-base" })}>
                     Your request is being voted on
                   </Link>

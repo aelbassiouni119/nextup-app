@@ -148,15 +148,18 @@ test("expected members are reminded 24 hours and 2 hours before the event; excus
 
 test("one failing step is logged and the other steps still run", async () => {
   const g = await loopAtWeekZero(4);
-  const [{ definition }] = await sql`select pg_get_functiondef('public.close_ended_weeks()'::regprocedure) as definition`;
-  await sql.unsafe(`create or replace function public.close_ended_weeks() returns int language plpgsql as $$ begin raise exception 'boom'; end $$`);
+  await sql.unsafe(`alter function public.close_ended_weeks(uuid) rename to close_ended_weeks_real`);
+  await sql.unsafe(
+    `create function public.close_ended_weeks(p_group uuid default null) returns int language plpgsql as $$ begin raise exception 'boom'; end $$`,
+  );
   try {
     await setClock(monday(1, 8, 5));
     const [{ result }] = await sql`select public.run_due_jobs() as result`;
-    expect(result.close_ended_weeks).toBe(-1);
+    expect(result.failures).toBe(1);
     expect(result.start_due_rounds).toBe(1);
   } finally {
-    await sql.unsafe(definition);
+    await sql.unsafe(`drop function public.close_ended_weeks(uuid)`);
+    await sql.unsafe(`alter function public.close_ended_weeks_real(uuid) rename to close_ended_weeks`);
   }
   const failures = await sql`select step, message from public.job_failures`;
   expect(failures).toHaveLength(1);

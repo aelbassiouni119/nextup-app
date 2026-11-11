@@ -227,13 +227,19 @@ begin
 
   update public.weekly_rounds set status = 'voting', attempts = attempts + 1 where id = v_round.id;
 
+  -- With nobody eligible to vote, the ballot failed the moment it opened, before the proposal
+  -- was linked to it. Apply that outcome now, or the round would sit in "voting" forever.
+  if (select status from public.ballots where id = v_ballot) <> 'open' then
+    perform public.resolve_proposal_ballot(v_ballot);
+    return v_ballot;
+  end if;
+
   select display_name into v_name from public.profiles where id = auth.uid();
   perform public.notify_group(v_round.group_id, 'proposal_submitted',
     v_name || ' proposes: ' || v_proposal.title,
     'Vote Yes or No. It needs more than half of the group.',
     '/g/' || v_round.group_id || '/week', 'proposal:' || p_proposal || ':submitted', auth.uid());
 
-  -- With nobody eligible to vote the ballot has already failed; report the real state.
   return v_ballot;
 end;
 $$;
@@ -315,7 +321,7 @@ end;
 $$;
 
 -- Closes every ballot whose deadline has passed (called by the scheduled job).
-create function public.close_due_ballots()
+create function public.close_due_ballots(p_group uuid default null)
 returns int
 language plpgsql security definer
 set search_path = public, extensions
@@ -325,7 +331,9 @@ declare
   v_count  int := 0;
 begin
   for v_ballot in
-    select id, group_id from public.ballots where status = 'open' and closes_at <= public.app_now()
+    select id, group_id from public.ballots
+     where status = 'open' and closes_at <= public.app_now()
+       and (p_group is null or group_id = p_group)
   loop
     perform public.lock_group(v_ballot.group_id);
     perform public.evaluate_ballot(v_ballot.id, true);
@@ -363,7 +371,7 @@ create policy "event_attendees: visible to members"
 revoke execute on function public.is_http_url(text) from public, anon, authenticated;
 revoke execute on function public.round_for_organizer(uuid) from public, anon, authenticated;
 revoke execute on function public.resolve_proposal_ballot(uuid) from public, anon, authenticated;
-revoke execute on function public.close_due_ballots() from public, anon, authenticated;
+revoke execute on function public.close_due_ballots(uuid) from public, anon, authenticated;
 
 revoke execute on function public.save_proposal_draft(uuid, jsonb) from public, anon;
 revoke execute on function public.submit_proposal(uuid) from public, anon;

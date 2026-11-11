@@ -273,7 +273,9 @@ create trigger on_member_joined
 -- Creating the week's round (called by the scheduled job)
 -- ---------------------------------------------------------------------------
 
-create function public.start_due_rounds()
+-- `p_group` limits the work to one group; the job runner passes each group in turn so that
+-- a problem in one group cannot hold up the others.
+create function public.start_due_rounds(p_group uuid default null)
 returns int
 language plpgsql security definer
 set search_path = public, extensions
@@ -285,9 +287,13 @@ declare
   v_round   uuid;
   v_name    text;
   v_by      text;
+  v_deadline timestamptz;
   v_created int := 0;
 begin
-  for v_group in select * from public.groups where loop_started_at is not null loop
+  for v_group in
+    select * from public.groups
+     where loop_started_at is not null and (p_group is null or id = p_group)
+  loop
     select * into v_week from public.week_bounds(v_group.id, public.app_now());
 
     -- The week the loop was started in is left alone; the first round is the next one.
@@ -296,6 +302,10 @@ begin
                            where s.group_id = v_group.id and s.week_start = v_week.week_start);
     continue when exists (select 1 from public.weekly_rounds r
                            where r.group_id = v_group.id and r.week_start = v_week.week_start);
+    -- Weeks never overlap. After an admin changes the start day, "this week" may claim to have
+    -- begun before the previous round ended; that week is left out and the next one counts.
+    continue when exists (select 1 from public.weekly_rounds r
+                           where r.group_id = v_group.id and r.ends_at > v_week.starts_at);
 
     perform public.lock_group(v_group.id);
     -- Another run may have created the round while this one waited for the lock.
@@ -309,16 +319,17 @@ begin
       (group_id, week_start, starts_at, ends_at, cycle_id, original_organizer_id, organizer_id, status, proposal_deadline)
     values
       (v_group.id, v_week.week_start, v_week.starts_at, v_week.ends_at, v_pick.cycle_id, v_pick.user_id, v_pick.user_id,
-       'awaiting_proposal', v_week.starts_at + make_interval(hours => v_group.proposal_deadline_hours))
-    returning id into v_round;
+       'awaiting_proposal',
+       -- If the job only gets to this week late, the organizer still has at least 12 hours.
+       greatest(v_week.starts_at + make_interval(hours => v_group.proposal_deadline_hours),
+                public.app_now() + interval '12 hours'))
+    returning id, proposal_deadline into v_round, v_deadline;
 
     update public.rotation_entries e set round_id = v_round
      where e.cycle_id = v_pick.cycle_id and e.user_id = v_pick.user_id;
 
     select display_name into v_name from public.profiles where id = v_pick.user_id;
-    v_by := to_char(
-      (v_week.starts_at + make_interval(hours => v_group.proposal_deadline_hours)) at time zone v_group.timezone,
-      'FMDay HH24:MI');
+    v_by := to_char(v_deadline at time zone v_group.timezone, 'FMDay HH24:MI');
 
     perform public.notify(v_pick.user_id, v_group.id, 'organizer_selected',
       'You''re organizing this week',
@@ -413,7 +424,7 @@ revoke execute on function public.assert_future_week(uuid, date) from public, an
 revoke execute on function public.open_cycle(uuid) from public, anon, authenticated;
 revoke execute on function public.pick_organizer(uuid) from public, anon, authenticated;
 revoke execute on function public.handle_member_joined() from public, anon, authenticated;
-revoke execute on function public.start_due_rounds() from public, anon, authenticated;
+revoke execute on function public.start_due_rounds(uuid) from public, anon, authenticated;
 
 revoke execute on function public.start_loop(uuid) from public, anon;
 revoke execute on function public.skip_week(uuid, date) from public, anon;

@@ -174,7 +174,6 @@ The app has only been run locally. To put it online you will need:
 - Attendance is marked by hand by the organizer for now. QR check-in comes in Phase 4.
 - Notifications are in-app only for now; push to the phone comes in Phase 4.
 - Loop setting changes apply from the next week; deadlines already running keep their time.
-- After running the browser tests, the 5-minute job stays paused until `npm run db:reset`.
 - Sign-in code requests are limited to 5 per email address and 20 per network address in 15
   minutes, and one invitation link can start at most 60 new accounts a day. The network address
   comes from the hosting proxy's `x-real-ip` / last `x-forwarded-for` entry, which is right on

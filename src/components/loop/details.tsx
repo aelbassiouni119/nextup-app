@@ -1,6 +1,6 @@
 import { Banknote, CalendarClock, ExternalLink, MapPin, StickyNote } from "lucide-react";
 import type { ReactNode } from "react";
-import { formatMoney, formatTime, formatWhen } from "@/lib/format";
+import { formatMoney, formatTime, formatWhen, linkLabel } from "@/lib/format";
 import { mapsHref } from "@/lib/loop-types";
 
 type Activity = {
@@ -73,7 +73,7 @@ export function ActivityDetails({ activity, timezone }: { activity: Activity; ti
         {link && (
           <Row icon={<ExternalLink className="size-5" aria-hidden />}>
             <a href={link} target="_blank" rel="noopener noreferrer" className={`${linkClass} break-all`}>
-              {new URL(link).hostname.replace(/^www\./, "")}
+              {linkLabel(link)}
             </a>
           </Row>
         )}

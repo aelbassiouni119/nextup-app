@@ -32,6 +32,7 @@ const CODES = [
   "event_closed",
   "not_expected",
   "ballot_open",
+  "too_many_requests",
 ];
 
 test("every application error code has its own message", () => {

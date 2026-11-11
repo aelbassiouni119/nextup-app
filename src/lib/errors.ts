@@ -32,6 +32,7 @@ const MESSAGES: Record<string, string> = {
   event_closed: "This event is already closed.",
   not_expected: "That person isn't on this event's list.",
   ballot_open: "A vote about this event is already running.",
+  too_many_requests: "You've already asked three people this week.",
 };
 
 export function messageFor(code: string | null | undefined): string {

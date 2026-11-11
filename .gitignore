@@ -46,3 +46,4 @@ test-results/
 playwright-report/
 supabase/.temp/
 supabase/.branches/
+.next-e2e/

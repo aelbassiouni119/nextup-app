@@ -39,6 +39,13 @@ begin
     raise exception using errcode = 'P0001', message = 'invalid_input';
   end if;
 
+  -- Skips are stored by the date a week starts on. With a new start day those dates are no
+  -- longer week starts, so they are dropped; the admin can skip again on the new schedule.
+  if v_dow <> (select week_start_dow from public.groups where id = p_group) then
+    delete from public.skipped_weeks
+     where group_id = p_group and public.week_start_instant(p_group, week_start) > public.app_now();
+  end if;
+
   update public.groups
      set week_start_dow = v_dow,
          week_start_time = v_time,

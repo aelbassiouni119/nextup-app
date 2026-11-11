@@ -72,7 +72,7 @@ export default async function CalendarPage({ params, searchParams }: PageProps<"
     supabase.from("events").select("id, title, starts_at, location, status").eq("group_id", group.id).gte("starts_at", from).lt("starts_at", to),
     supabase.from("weekly_rounds").select("id, starts_at, organizer_id, status, proposal_deadline").eq("group_id", group.id).gte("starts_at", from).lt("starts_at", to),
     supabase.from("activity_proposals").select("id, title, starts_at").eq("group_id", group.id).eq("status", "voting").gte("starts_at", from).lt("starts_at", to),
-    supabase.from("ballots").select("id, kind, closes_at").eq("group_id", group.id).eq("status", "open").gte("closes_at", from).lt("closes_at", to),
+    supabase.from("ballots").select("id, kind, subject_id, closes_at").eq("group_id", group.id).eq("status", "open").gte("closes_at", from).lt("closes_at", to),
   ]);
 
   const name = (id: string | null) => members.find((m) => m.profile.id === id)?.profile.display_name;
@@ -120,7 +120,8 @@ export default async function CalendarPage({ params, searchParams }: PageProps<"
       label: "Vote closes",
       detail: b.kind === "proposal" ? "This week's idea" : b.kind === "volunteer" ? "Volunteer request" : b.kind === "absence" ? "Absence request" : "Event change",
       kind: "deadline",
-      href: `${base}/week`,
+      // Votes about an event live on the event page; the others on the week page.
+      href: b.kind === "event_change" || b.kind === "event_cancel" ? `${base}/events/${b.subject_id}` : `${base}/week`,
     })),
   ]
     .filter((item) => item.date.startsWith(requested))

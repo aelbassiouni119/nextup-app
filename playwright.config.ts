@@ -1,5 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
+/**
+ * The browser tests start their own dev server on port 3211, building into `.next-e2e`.
+ * They never use port 3210 (your `npm run dev`) or any server that is already running.
+ */
+const PORT = 3211;
+const ORIGIN = `http://localhost:${PORT}`;
+
 export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.spec.ts",
@@ -7,13 +14,14 @@ export default defineConfig({
   workers: 1,
   reporter: "list",
   globalSetup: "./e2e/global-setup.ts",
-  use: { baseURL: "http://localhost:3210", trace: "retain-on-failure" },
+  globalTeardown: "./e2e/global-teardown.ts",
+  use: { baseURL: ORIGIN, trace: "retain-on-failure" },
   projects: [{ name: "iphone", use: { ...devices["iPhone 14"] } }],
   webServer: {
-    command: "npm run dev",
-    url: "http://localhost:3210/sign-in",
-    // Never reuse a server that happens to be on the port: it might belong to another project.
+    command: `npx next dev --port ${PORT}`,
+    url: `${ORIGIN}/sign-in`,
     reuseExistingServer: false,
     timeout: 120_000,
+    env: { NEXT_DIST_DIR: ".next-e2e", NEXT_PUBLIC_APP_URL: ORIGIN },
   },
 });
