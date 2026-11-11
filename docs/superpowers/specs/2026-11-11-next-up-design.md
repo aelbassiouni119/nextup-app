@@ -63,6 +63,44 @@ Designer's calls on the details:
   there is no organizer to replace **[Call]**). If nobody claims it by the end of the week it is
   recorded as a missed week. Either way the failed organizer's turn counts as used. **[Owner]**
 
+### 3.3 Changing or cancelling an approved event  **[Owner]**
+- The organizer can freely edit small details: address, notes, links, cost.
+- Changing the date or start time, or cancelling, needs a group vote (same majority rule; ballot
+  kinds `event_change` and `event_cancel`).
+- After a date change, approved absences stay valid and anyone may file a new request.
+- A cancelled event counts against nobody: no attendance records, not a missed week.
+
+### 3.4 Starting and skipping  **[Owner]**
+- The weekly loop is off until an admin presses "Start", which requires at least 3 members. The
+  first round begins the following Monday.
+- An admin can skip a specific upcoming week. Skips are logged and visible to the whole group.
+  A week that has already started cannot be skipped.
+
+### 3.5 Attendance records  **[Call]**
+- An event closes automatically 24 hours after it ends (or after its start plus 4 hours when no end
+  time is set); the organizer or an admin can close it earlier.
+- Statuses: attended, excused, missed, not verified. If no check-in session was ever started,
+  everyone who is not excused is **not verified**, never missed.
+- The organizer or an admin can correct a record; every correction is written to the audit log.
+- The "expected" list is its own snapshot taken at approval (all active members, including
+  suspended ones). It is separate from the voting snapshot.
+- Phase 2 ships manual attendance marking by the organizer so stats work; QR check-in arrives in
+  phase 4 and writes the same records.
+
+### 3.6 Week boundaries  **[Call]**
+- A new round starts every Monday regardless of the previous one. Rounds and events may overlap.
+- A ballot still open on Monday runs to its own deadline; its round closes when it resolves.
+- If the organizer met every deadline but the group rejected every proposal by the end of the week,
+  the round is a missed week with no penalty for the organizer; their turn counts as used.
+- An open volunteer ballot or swap request pauses the proposal deadline; it resumes with at least
+  12 hours left once resolved.
+- Whoever claims an abandoned week gets 24 hours to propose and no penalty if they fail.
+
+### 3.7 What suspension covers  **[Call]**
+- Suspension removes voting only. A suspended member is still expected at events, can file absence
+  requests, can volunteer or claim a week, and stays in the rotation.
+- It runs in calendar days from the missed deadline (7 or 14).
+
 ## 4. Everything else
 
 All other behaviour follows the master prompt: invite-only auth and roles (3), groups and dashboard
