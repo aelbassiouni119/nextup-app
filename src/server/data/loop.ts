@@ -163,3 +163,39 @@ export async function getMySuspension(groupId: string, meId: string): Promise<Da
 }
 
 export { EVENT_COLUMNS, PROPOSAL_COLUMNS, ROUND_COLUMNS };
+
+export type AbsenceView = {
+  id: string;
+  userId: string;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "void";
+  ballot: BallotView | undefined;
+};
+
+/** One event with its attendee list, absence requests and any open vote about the event itself. */
+export async function getEvent(groupId: string, eventId: string, meId: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("events").select(EVENT_COLUMNS).eq("id", eventId).eq("group_id", groupId).maybeSingle();
+  const event = data as EventRow | null;
+  if (!event) return null;
+
+  const [attendeeRows, absenceRows, eventBallots] = await Promise.all([
+    supabase.from("event_attendees").select("user_id, status, method").eq("event_id", eventId),
+    supabase.from("absence_requests").select("id, user_id, reason, status, ballot_id").eq("event_id", eventId).order("created_at"),
+    supabase.from("ballots").select("id").eq("subject_id", eventId).in("kind", ["event_change", "event_cancel"]).eq("status", "open"),
+  ]);
+
+  const ballots = await loadBallots(
+    [...(absenceRows.data ?? []).map((a) => a.ballot_id), ...(eventBallots.data ?? []).map((b) => b.id)],
+    meId,
+  );
+
+  return {
+    event,
+    attendees: (attendeeRows.data ?? []) as { user_id: string; status: string; method: string | null }[],
+    absences: (absenceRows.data ?? []).map(
+      (a): AbsenceView => ({ id: a.id, userId: a.user_id, reason: a.reason, status: a.status, ballot: ballots.get(a.ballot_id) }),
+    ),
+    eventBallot: eventBallots.data?.[0] ? ballots.get(eventBallots.data[0].id) : undefined,
+  };
+}
