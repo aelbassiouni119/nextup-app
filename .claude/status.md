@@ -12,5 +12,4 @@
 
 **Blocked / needs the user:**
 - Merge decision
-- A leftover dev server of this project (pid 62688) may still be on port 3000 next to ~/next-up's; I was not allowed to stop it
 - Never touch ~/next-up; never kill by port
