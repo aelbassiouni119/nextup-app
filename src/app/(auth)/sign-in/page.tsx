@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { safeNext } from "@/lib/safe-next";
+import { devCodesEnabled } from "@/server/auth/dev-code";
 import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -23,7 +24,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
             : "Next Up is invite-only. Enter the email you were invited with."}
         </p>
       </div>
-      <SignInForm inviteToken={invite} next={next} linkExpired={linkExpired} />
+      <SignInForm inviteToken={invite} next={next} linkExpired={linkExpired} showDevCode={devCodesEnabled()} />
     </main>
   );
 }

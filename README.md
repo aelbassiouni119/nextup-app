@@ -88,13 +88,16 @@ You need Node 20+, Docker Desktop (running) and the Supabase CLI.
 npm install
 supabase start        # local Postgres, auth, storage and a mail inbox, all in Docker
 npm run env:local     # writes .env.local from the running stack
-npm run dev           # http://localhost:3000
+npm run dev           # http://localhost:3210
 ```
 
 **Signing in the first time.** `.env.local` sets `BOOTSTRAP_EMAIL=owner@test.dev`. Enter that
-address on the sign-in page, then open the local inbox at <http://127.0.0.1:55324> to read the
-code. The bootstrap address only works while the database has no groups. After that, everyone
-joins by invitation.
+address on the sign-in page. In local development the code is fetched from the local inbox and
+filled in for you, so you only press Sign in. (The inbox itself is at <http://127.0.0.1:55324>.
+A deployed app never does this: it emails the code.) The bootstrap address only works while the
+database has no groups. After that, everyone joins by invitation.
+
+The app runs on port **3210**, not 3000, so it never collides with another project's dev server.
 
 **Demo data (optional).** `npm run seed:demo` creates an invented group, "The Thursday Club", with
 six fictional members. Sign in as `mara@demo.nextup.test` (the owner). Because a group then exists,
