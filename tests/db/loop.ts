@@ -229,13 +229,21 @@ export async function suspensions(group: string) {
   return data!;
 }
 
-export async function statsFor(viewer: TestUser, group: string) {
+export type MemberStats = {
+  user_id: string;
+  organized: number;
+  attended: number;
+  excused: number;
+  missed: number;
+  not_verified: number;
+  proposals_missed: number;
+  suspended_until: string | null;
+};
+
+export async function statsFor(viewer: TestUser, group: string): Promise<Record<string, MemberStats>> {
   const { data, error } = await viewer.client.rpc("group_member_stats", { p_group: group });
   if (error) throw new Error(error.message);
-  return Object.fromEntries((data as { user_id: string }[]).map((row) => [row.user_id, row])) as Record<
-    string,
-    { organized: number; attended: number; excused: number; missed: number; not_verified: number; proposals_missed: number; suspended_until: string | null }
-  >;
+  return Object.fromEntries((data as MemberStats[]).map((row) => [row.user_id, row]));
 }
 
 /** Tuesday 20:05 of week `n`: five minutes after the default proposal deadline. */

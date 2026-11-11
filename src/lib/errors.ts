@@ -17,6 +17,21 @@ const MESSAGES: Record<string, string> = {
   not_a_member: "That person isn't in this group.",
   file_too_large: "That image is too large. The limit is 8 MB.",
   unsupported_image: "Use a JPEG, PNG or WebP image.",
+  not_a_voter: "You're not one of the voters on this.",
+  voting_closed: "This vote has already closed.",
+  suspended: "You can't vote right now because a proposal deadline was missed.",
+  too_few_members: "The rotation needs at least 3 members.",
+  already_started: "The rotation is already running.",
+  week_already_started: "That week has already started.",
+  round_not_open: "This week isn't open for that any more.",
+  already_organizer: "You're already organizing this week.",
+  already_requested: "There's already a request waiting for an answer.",
+  request_closed: "That request has already been answered.",
+  event_started: "The event has already started.",
+  event_not_started: "That's only possible once the event has started.",
+  event_closed: "This event is already closed.",
+  not_expected: "That person isn't on this event's list.",
+  ballot_open: "A vote about this event is already running.",
 };
 
 export function messageFor(code: string | null | undefined): string {

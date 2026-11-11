@@ -17,6 +17,21 @@ const CODES = [
   "not_a_member",
   "file_too_large",
   "unsupported_image",
+  "not_a_voter",
+  "voting_closed",
+  "suspended",
+  "too_few_members",
+  "already_started",
+  "week_already_started",
+  "round_not_open",
+  "already_organizer",
+  "already_requested",
+  "request_closed",
+  "event_started",
+  "event_not_started",
+  "event_closed",
+  "not_expected",
+  "ballot_open",
 ];
 
 test("every application error code has its own message", () => {

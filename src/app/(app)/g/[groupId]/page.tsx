@@ -1,67 +1,271 @@
-import { RefreshCw } from "lucide-react";
+import { CalendarCheck, ChevronRight, RefreshCw, ShieldAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Avatar } from "@/components/avatar";
+import type { ReactNode } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { BallotBar } from "@/components/loop/ballot-bar";
+import { OrganizerCard } from "@/components/loop/organizer-card";
+import { RpcButton } from "@/components/loop/rpc-button";
 import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
+import { formatCountdown, formatDay, formatWhen } from "@/lib/format";
+import { loopStateOf } from "@/lib/loop-types";
 import { canManage } from "@/lib/types";
 import { getGroupContext } from "@/server/data/group";
+import { getMySuspension, getNextEvent, getNow, getWeek } from "@/server/data/loop";
 
 export const metadata: Metadata = { title: "Home" };
 
 const MIN_MEMBERS_TO_START = 3;
+const primaryLink = buttonVariants({ size: "lg", className: "h-12 w-full text-base" });
+
+function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <section className={`mb-4 rounded-card bg-card p-5 ${className}`}>{children}</section>;
+}
 
 export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
   const { groupId } = await params;
-  const { group, role, members } = await getGroupContext(groupId);
-  const missing = Math.max(0, MIN_MEMBERS_TO_START - members.length);
+  const { me, group, role, members } = await getGroupContext(groupId);
+  const base = `/g/${group.id}`;
+
+  if (!group.loop_started_at) {
+    const missing = Math.max(0, MIN_MEMBERS_TO_START - members.length);
+    return (
+      <>
+        <PageHeader title={group.name} subtitle={group.description ?? undefined} />
+        <EmptyState
+          icon={RefreshCw}
+          title="The weekly rotation hasn't started"
+          body={
+            missing > 0
+              ? `Invite at least 3 people, then an admin can start it. ${missing} more to go.`
+              : canManage(role)
+                ? "Everyone's here? Start it, and next Monday the first organizer is picked."
+                : "Waiting for an admin to start it."
+          }
+          action={
+            !canManage(role) ? undefined : missing > 0 ? (
+              <Link href={`${base}/group/invites`} className={primaryLink}>
+                Invite friends
+              </Link>
+            ) : (
+              <RpcButton
+                fn="start_loop"
+                args={{ p_group: group.id }}
+                confirm={{
+                  title: "Start the weekly rotation?",
+                  description:
+                    "From next week on, one member is picked every week and must propose an activity. Missing the deadline costs them their vote for a while.",
+                  confirmLabel: "Start",
+                }}
+              >
+                Start the weekly rotation
+              </RpcButton>
+            )
+          }
+        />
+      </>
+    );
+  }
+
+  const [now, week, next, suspendedUntil] = await Promise.all([
+    getNow(),
+    getWeek(group.id, me.id),
+    getNextEvent(group.id),
+    getMySuspension(group.id, me.id),
+  ]);
+  const { round, current, ballot, volunteers, draft } = week;
+  const state = loopStateOf(round, true);
+  const member = (id: string | null | undefined) => members.find((m) => m.profile.id === id);
+  const organizer = member(round?.organizer_id);
+  const iOrganize = !!round && round.organizer_id === me.id;
+  const replaced =
+    round && round.organizer_id && round.original_organizer_id !== round.organizer_id
+      ? member(round.original_organizer_id)
+      : undefined;
+  const myVolunteerRequest = volunteers.find((v) => v.userId === me.id);
+  const weekIsOver = !!round && new Date(round.ends_at) <= now;
+  const until = (iso: string) =>
+    `${formatWhen(new Date(iso), group.timezone)} (in ${formatCountdown(new Date(iso), now)})`;
 
   return (
     <>
-      <PageHeader title={group.name} subtitle={group.description ?? undefined} />
+      <PageHeader title={group.name} />
+
+      {suspendedUntil && (
+        <div role="status" className="mb-4 flex gap-3 rounded-card bg-destructive/10 p-4 text-[15px] text-destructive">
+          <ShieldAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <p>
+            You can&apos;t vote until {formatDay(suspendedUntil, group.timezone)} because a proposal deadline was
+            missed.
+          </p>
+        </div>
+      )}
+
+      {round ? (
+        <OrganizerCard organizer={organizer} replaced={replaced} isMe={iOrganize} />
+      ) : (
+        <Card>
+          <h2 className="text-lg font-semibold tracking-tight">The rotation is on</h2>
+          <p className="mt-1 text-[15px] text-muted-foreground">
+            The first organizer is picked at the start of next week.
+          </p>
+        </Card>
+      )}
+
+      {round && (
+        <Card>
+          {(state === "waiting_for_proposal" || state === "proposal_rejected") && (
+            <>
+              <p className="text-sm font-medium text-muted-foreground">
+                {state === "proposal_rejected" ? "Proposal rejected" : "Waiting for a proposal"}
+              </p>
+              <h2 className="mt-1 text-xl font-semibold tracking-tight">
+                {iOrganize
+                  ? state === "proposal_rejected"
+                    ? "Not this one. Time for another idea."
+                    : "It's your turn to propose"
+                  : `Waiting for ${organizer?.profile.display_name ?? "the organizer"}'s idea`}
+              </h2>
+              <p className="mt-1 text-[15px] text-muted-foreground">Due {until(round.proposal_deadline)}.</p>
+              <div className="mt-4 space-y-2">
+                {iOrganize ? (
+                  <Link href={`${base}/propose`} className={primaryLink}>
+                    {draft ? "Continue your draft" : "Propose an activity"}
+                  </Link>
+                ) : myVolunteerRequest ? (
+                  <Link href={`${base}/week`} className={buttonVariants({ variant: "outline", size: "lg", className: "h-12 w-full text-base" })}>
+                    Your request is being voted on
+                  </Link>
+                ) : (
+                  <RpcButton
+                    fn="request_volunteer"
+                    args={{ p_round: round.id }}
+                    variant="outline"
+                    confirm={{
+                      title: "Organize this week instead?",
+                      description:
+                        "The group votes on it. If more than half say Yes, the week is yours, and so is the deadline.",
+                      confirmLabel: "Ask the group",
+                    }}
+                  >
+                    Let me organize this week
+                  </RpcButton>
+                )}
+              </div>
+            </>
+          )}
+
+          {state === "voting_open" && current && ballot && (
+            <>
+              <p className="text-sm font-medium text-muted-foreground">Voting open</p>
+              <h2 className="mt-1 text-xl font-semibold tracking-tight">{current.title}</h2>
+              {current.starts_at && (
+                <p className="mt-1 text-[15px] text-muted-foreground">
+                  {formatWhen(new Date(current.starts_at), group.timezone)}
+                  {current.location && ` · ${current.location}`}
+                </p>
+              )}
+              <div className="mt-4">
+                <BallotBar ballot={ballot} />
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">Closes {until(ballot.closesAt)}.</p>
+              <Link href={`${base}/week`} className={`${primaryLink} mt-4`}>
+                {ballot.canVote && ballot.myVote === null ? "Vote" : "See the vote"}
+              </Link>
+            </>
+          )}
+
+          {state === "approved" && (
+            <>
+              <p className="text-sm font-medium text-success">Activity approved</p>
+              <h2 className="mt-1 text-xl font-semibold tracking-tight">{current?.title ?? "This week is set"}</h2>
+              <p className="mt-1 text-[15px] text-muted-foreground">Everyone is expected. Details below.</p>
+            </>
+          )}
+
+          {state === "open_for_volunteers" && (
+            <>
+              <p className="text-sm font-medium text-muted-foreground">Open for volunteers</p>
+              <h2 className="mt-1 text-xl font-semibold tracking-tight">This week is open</h2>
+              <p className="mt-1 text-[15px] text-muted-foreground">
+                {weekIsOver
+                  ? "Nobody took it in time."
+                  : "Anyone can take it. You'd have 24 hours to propose something, and no penalty if it doesn't work out."}
+              </p>
+              {!weekIsOver && (
+                <div className="mt-4">
+                  <RpcButton fn="claim_round" args={{ p_round: round.id }} redirectTo={`${base}/propose`}>
+                    Take this week
+                  </RpcButton>
+                </div>
+              )}
+            </>
+          )}
+
+          {state === "missed" && (
+            <>
+              <p className="text-sm font-medium text-muted-foreground">No activity this week</p>
+              <h2 className="mt-1 text-xl font-semibold tracking-tight">
+                {round.miss_reason === "all_rejected" ? "No idea got enough votes" : "Nobody proposed anything"}
+              </h2>
+              <p className="mt-1 text-[15px] text-muted-foreground">A new organizer is picked next week.</p>
+            </>
+          )}
+
+          <Link
+            href={`${base}/week`}
+            className="mt-4 flex h-11 items-center justify-between border-t pt-3 text-[15px] font-medium text-primary"
+          >
+            This week in detail
+            <ChevronRight className="size-4" aria-hidden />
+          </Link>
+        </Card>
+      )}
+
+      {volunteers
+        .filter((v) => v.userId !== me.id && v.ballot)
+        .map((v) => (
+          <Card key={v.id}>
+            <p className="text-sm font-medium text-muted-foreground">Volunteer</p>
+            <h2 className="mt-1 text-lg font-semibold tracking-tight">
+              {member(v.userId)?.profile.display_name ?? "Someone"} wants to organize this week
+            </h2>
+            <div className="mt-3">
+              <BallotBar ballot={v.ballot!} />
+            </div>
+            <Link href={`${base}/week`} className={buttonVariants({ variant: "outline", size: "lg", className: "mt-4 h-12 w-full text-base" })}>
+              {v.ballot!.canVote && v.ballot!.myVote === null ? "Vote" : "See the vote"}
+            </Link>
+          </Card>
+        ))}
+
+      {next && (
+        <Link href={`${base}/events/${next.event.id}`} className="mb-4 block rounded-card bg-card p-5 active:bg-muted">
+          <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <CalendarCheck className="size-4" aria-hidden />
+            Next up · in {formatCountdown(new Date(next.event.starts_at), now)}
+          </p>
+          <h2 className="mt-1 text-xl font-semibold tracking-tight">{next.event.title}</h2>
+          <p className="mt-1 text-[15px] text-muted-foreground">
+            {formatWhen(new Date(next.event.starts_at), group.timezone)}
+            {next.event.location && ` · ${next.event.location}`}
+          </p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">{next.expected} expected</span>
+            {next.excused > 0 && ` · ${next.excused} excused`}
+            {next.pendingAbsences > 0 && ` · ${next.pendingAbsences} asking to skip`}
+          </p>
+        </Link>
+      )}
 
       <Link
-        href={`/g/${group.id}/group/members`}
-        className="mb-4 flex items-center justify-between rounded-card bg-card px-5 py-4"
-        aria-label={`${members.length} ${members.length === 1 ? "member" : "members"}. View members`}
+        href={`${base}/rotation`}
+        className="flex min-h-14 items-center justify-between rounded-card bg-card px-5 py-3 text-[16px] font-medium active:bg-muted"
       >
-        <div className="flex -space-x-2">
-          {members.slice(0, 6).map((m) => (
-            <Avatar
-              key={m.profile.id}
-              name={m.profile.display_name}
-              id={m.profile.id}
-              url={m.avatarUrl}
-              size={36}
-              className="ring-2 ring-card"
-            />
-          ))}
-        </div>
-        <span className="text-[15px] text-muted-foreground">
-          {members.length} {members.length === 1 ? "member" : "members"}
-        </span>
+        Rotation and history
+        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
       </Link>
-
-      <EmptyState
-        icon={RefreshCw}
-        title="The weekly rotation hasn't started"
-        body={
-          missing > 0
-            ? `Invite at least 3 people, then an admin can start it. ${missing} more to go.`
-            : "Invite at least 3 people, then an admin can start it."
-        }
-        action={
-          canManage(role) ? (
-            <Link
-              href={`/g/${group.id}/group/invites`}
-              className={buttonVariants({ size: "lg", className: "h-12 w-full text-base" })}
-            >
-              Invite friends
-            </Link>
-          ) : undefined
-        }
-      />
     </>
   );
 }
