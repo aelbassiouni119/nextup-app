@@ -1,36 +1,126 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Next Up
 
-## Getting Started
+A private app for friend groups. Every week one member is picked to plan an activity, the group
+votes on it, and once it is approved everyone is expected to show up.
 
-First, run the development server:
+**Status: Phase 1 of 5 (Foundation) is built.** You can sign in, create groups, invite people and
+manage members. The weekly rotation, voting, photos, check-in and notifications are later phases
+(see [What's next](#whats-next)).
+
+- Design: [`docs/superpowers/specs/2026-11-11-next-up-design.md`](docs/superpowers/specs/2026-11-11-next-up-design.md)
+- Original brief: [`docs/superpowers/specs/master-prompt.md`](docs/superpowers/specs/master-prompt.md)
+- Phase 1 plan: [`docs/superpowers/plans/2026-11-11-phase-1-foundation.md`](docs/superpowers/plans/2026-11-11-phase-1-foundation.md)
+
+## What works today
+
+- **Invite-only sign-in.** No passwords and no public sign-up. You enter your email and get a
+  6-digit code (plus a link). A code is only sent to people who already have an account, hold a
+  valid invitation, or are the bootstrap owner.
+- **Groups.** Create a group with a name, description, timezone (default Europe/Zurich) and
+  currency (default CHF). One account can be in several groups; switch from the header.
+- **Invitations.** Owners and admins create links that expire (1, 3, 7 or 30 days), can be limited
+  to a number of people or tied to one email address, and can be revoked. The link is shown once;
+  only its hash is stored.
+- **Roles.** Owner, admin, member. Owner changes roles, removes people and transfers ownership;
+  admins invite, edit settings and remove members. Sensitive changes are written to an audit log.
+- **Profiles.** Name, bio and a profile picture (re-encoded on the server, location data removed,
+  stored privately).
+- **Privacy.** A group's data is only readable by its members. This is enforced in the database
+  (Row Level Security), not just in the UI: a group you are not in looks like it does not exist.
+- **Installable.** Works as a Home Screen app on iPhone (web app manifest, safe areas, dark mode).
+
+## Run it locally
+
+You need Node 20+, Docker Desktop (running) and the Supabase CLI.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+supabase start        # local Postgres, auth, storage and a mail inbox, all in Docker
+npm run env:local     # writes .env.local from the running stack
+npm run dev           # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**Signing in the first time.** `.env.local` sets `BOOTSTRAP_EMAIL=owner@test.dev`. Enter that
+address on the sign-in page, then open the local inbox at <http://127.0.0.1:55324> to read the
+code. The bootstrap address only works while the database has no groups. After that, everyone
+joins by invitation.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Demo data (optional).** `npm run seed:demo` creates an invented group, "The Thursday Club", with
+six fictional members. Sign in as `mara@demo.nextup.test` (the owner). Because a group then exists,
+the bootstrap address stops working; run `npm run db:reset` to start empty again.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Local Supabase runs on ports 55321 (API), 55322 (database), 55323 (Studio) and 55324 (inbox), so
+it does not collide with other local Supabase projects on the default 543xx ports.
 
-## Learn More
+## Tests
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm test            # unit + database tests against local Supabase (resets local data)
+npm run test:e2e    # one browser run of the whole flow on an iPhone-sized screen
+npm run typecheck
+npm run lint
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The database tests create real users and call the real database functions; they check group
+isolation, invitation rules (including two people racing for one link) and role rules. Both test
+commands refuse to run against anything but local Supabase.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## How it is built
 
-## Deploy on Vercel
+- **Next.js (App Router), React, TypeScript, Tailwind, shadcn/ui.**
+- **Supabase**: Postgres, Auth (email codes) and private Storage.
+- **Rules live in the database.** Every change (create group, accept invitation, change a role...)
+  is a Postgres function in `supabase/migrations/` that checks who is calling and runs in one
+  transaction. Clients cannot write tables directly. Reads are filtered by Row Level Security.
+  A future iOS app can call the same functions.
+- **`/api/v1` routes** exist only where a server secret or image processing is needed: sending
+  sign-in codes and uploading avatars.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+supabase/migrations/   database schema, functions and access rules
+src/app/               screens and API routes
+src/components/        shared UI
+src/lib/               code used on both client and server (validation, error messages)
+src/server/            server-only code (service-role client, image processing, data loaders)
+tests/                 unit and database tests
+e2e/                   browser test
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Environment variables
+
+| Name | Used for |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase API address |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public key; everything it can do is limited by database rules |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server only. Bypasses database rules. Never expose it to the browser |
+| `NEXT_PUBLIC_APP_URL` | Base address used in invitation and sign-in links |
+| `BOOTSTRAP_EMAIL` | The one address that may sign in without an invitation while no group exists |
+| `MAILPIT_URL`, `DATABASE_URL` | Local only; used by tests |
+
+## Deploying (not done yet)
+
+The app has only been run locally. To put it online you will need:
+
+1. A Supabase project. Run `supabase link` and `supabase db push` to apply the migrations.
+2. In Supabase Auth settings: disable sign-ups, set the site URL and redirect URLs to your domain,
+   install `supabase/templates/magic_link.html` as the Magic Link email template, and configure an
+   email (SMTP) provider, since the built-in one is limited to a few emails per hour.
+3. A Vercel project with the variables above (your own domain for `NEXT_PUBLIC_APP_URL`, your own
+   address for `BOOTSTRAP_EMAIL`).
+
+## Known limits
+
+- Sign-in links open in Safari, not in the installed Home Screen app. That is why the email also
+  carries a code you can type into the app.
+- Dark mode follows the device setting; there is no in-app switch.
+- Request limits (5 sign-in codes per email and 20 per network address in 15 minutes) trust the
+  `x-forwarded-for` header, which is correct behind Vercel but not behind an arbitrary proxy.
+
+## What's next
+
+| Phase | Contents |
+| --- | --- |
+| 2. Core loop | Weekly organizer rotation, volunteers, proposals, majority voting, mandatory attendance with voted absence requests, voting suspension for organizers who miss the deadline, stats, calendar, in-app notifications |
+| 3. Memories | Photo uploads, galleries, timeline, passkey-protected hidden gallery |
+| 4. Check-in and push | Rotating QR check-in, manual backup, push notifications, iPhone install guide |
+| 5. Extras | Ideas bank, yearly recap, Apple Shared Album link, account export and deletion, native iOS feasibility notes |

@@ -8,39 +8,20 @@ import { controlClass, Field } from "@/components/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { messageFor } from "@/lib/errors";
+import type { InvitationRow as Invitation } from "@/server/data/invitations";
 import { createClient } from "@/lib/supabase/browser";
 import { fieldErrors, INVITE_EXPIRY_HOURS, inviteSchema } from "@/lib/validation";
-
-export type Invitation = {
-  id: string;
-  email: string | null;
-  max_uses: number;
-  uses: number;
-  expires_at: string;
-  revoked_at: string | null;
-  created_at: string;
-};
 
 type Props = {
   groupId: string;
   groupName: string;
-  timezone: string;
   invitations: Invitation[];
   appUrl: string;
 };
 
 const EXPIRY_LABELS: Record<number, string> = { 24: "1 day", 72: "3 days", 168: "7 days", 720: "30 days" };
 
-type Status = "active" | "used" | "expired" | "revoked";
-
-function statusOf(invitation: Invitation, now: number): Status {
-  if (invitation.revoked_at) return "revoked";
-  if (invitation.uses >= invitation.max_uses) return "used";
-  if (new Date(invitation.expires_at).getTime() <= now) return "expired";
-  return "active";
-}
-
-export function InviteManager({ groupId, groupName, timezone, invitations, appUrl }: Props) {
+export function InviteManager({ groupId, groupName, invitations, appUrl }: Props) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [expiresHours, setExpiresHours] = useState<number>(168);
@@ -51,11 +32,6 @@ export function InviteManager({ groupId, groupName, timezone, invitations, appUr
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [revoking, setRevoking] = useState<Invitation | null>(null);
-  // Captured once so the list does not change status between renders.
-  const [now] = useState(() => Date.now());
-
-  const formatDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
-  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -175,7 +151,7 @@ export function InviteManager({ groupId, groupName, timezone, invitations, appUr
         </Button>
 
         {link && (
-          <div className="space-y-3 rounded-2xl bg-muted p-4" role="status">
+          <div className="mt-5 space-y-3 rounded-2xl bg-muted p-4" role="status">
             <p className="text-sm font-medium">
               Copy this link now. For safety it is shown only once.
             </p>
@@ -187,7 +163,7 @@ export function InviteManager({ groupId, groupName, timezone, invitations, appUr
                 {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
                 {copied ? "Copied" : "Copy link"}
               </Button>
-              {canShare && (
+              {typeof navigator.share === "function" && (
                 <Button type="button" variant="outline" className="h-11 flex-1" onClick={share}>
                   <Share aria-hidden />
                   Share
@@ -209,7 +185,7 @@ export function InviteManager({ groupId, groupName, timezone, invitations, appUr
         ) : (
           <ul className="divide-y overflow-hidden rounded-card bg-card">
             {invitations.map((invitation) => {
-              const status = statusOf(invitation, now);
+              const { status } = invitation;
               return (
                 <li key={invitation.id} className="flex min-h-16 items-center gap-3 px-5 py-3">
                   <div className="min-w-0 flex-1">
@@ -217,8 +193,7 @@ export function InviteManager({ groupId, groupName, timezone, invitations, appUr
                       {invitation.email ?? "Anyone with the link"}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      Used {invitation.uses}/{invitation.max_uses} · expires{" "}
-                      {formatDate.format(new Date(invitation.expires_at))}
+                      Used {invitation.uses}/{invitation.max_uses} · expires {invitation.expiresLabel}
                     </p>
                   </div>
                   {status === "active" ? (
