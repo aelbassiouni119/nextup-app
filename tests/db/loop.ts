@@ -240,3 +240,47 @@ export async function statsFor(viewer: TestUser, group: string) {
 
 /** Tuesday 20:05 of week `n`: five minutes after the default proposal deadline. */
 export const afterDeadline = (n: number) => monday(n, 44, 5);
+
+// --- Event helpers ---------------------------------------------------------------------------
+
+export type EventRow = {
+  id: string;
+  group_id: string;
+  organizer_id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string | null;
+  location: string | null;
+  status: string;
+};
+
+/** Week zero with an approved activity: the organizer proposed and six others voted Yes. */
+export async function loopWithEvent(n = 10, overrides: ProposalFields = {}) {
+  const g = await loopAtWeekZero(n);
+  const others = g.users.filter((u) => u.id !== g.organizer.id);
+  const { ballot: ballotId } = await propose(g.organizer, g.round.id, overrides);
+  await voteAll(others.slice(0, Math.floor(n / 2) + 1), ballotId, true);
+  const event = (await eventOfRound(g.round.id)) as EventRow;
+  if (!event) throw new Error("proposal was not approved");
+  return { ...g, others, event };
+}
+
+export async function eventRow(id: string): Promise<EventRow> {
+  const { data, error } = await admin.from("events").select("*").eq("id", id).single();
+  if (error) throw error;
+  return data as EventRow;
+}
+
+export async function requestAbsence(user: TestUser, eventId: string, reason = "Family dinner") {
+  const { data, error } = await user.client.rpc("request_absence", { p_event: eventId, p_reason: reason });
+  if (error) throw new Error(error.message);
+  const { data: row } = await admin.from("absence_requests").select("ballot_id").eq("id", data).single();
+  return { request: data as string, ballot: row!.ballot_id as string };
+}
+
+export async function absenceStatus(id: string): Promise<string> {
+  const { data } = await admin.from("absence_requests").select("status").eq("id", id).single();
+  return data!.status;
+}
+
+export const finalizeDue = () => sql`select public.finalize_due_events()`;
