@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <body style="margin:0;padding:32px 16px;background:#f6f3ee;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1c1917;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" style="max-width:420px;background:#ffffff;border-radius:20px;padding:32px;">
+            <tr>
+              <td>
+                <p style="margin:0 0 8px;font-size:15px;color:#78716c;">Next Up</p>
+                <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;">Your sign-in code</h1>
+                <p style="margin:0 0 24px;font-size:36px;font-weight:700;letter-spacing:8px;">{{ .Token }}</p>
+                <p style="margin:0 0 24px;font-size:15px;line-height:1.5;color:#44403c;">
+                  Type this code into the app. It works for 10 minutes and only once.
+                </p>
+                <p style="margin:0 0 8px;font-size:15px;line-height:1.5;color:#44403c;">
+                  Or sign in on this device:
+                </p>
+                <p style="margin:0 0 24px;">
+                  <a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}" style="display:inline-block;background:#1c1917;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 20px;border-radius:14px;">Sign in</a>
+                </p>
+                <p style="margin:0;font-size:13px;line-height:1.5;color:#78716c;">
+                  If you didn't ask for this, you can ignore this email.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
