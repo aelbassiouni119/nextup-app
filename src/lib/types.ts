@@ -22,6 +22,7 @@ export type Group = {
   voting_hours: number;
   resubmit_hours: number;
   suspension_days: number;
+  shared_album_url: string | null;
 };
 
 export type Member = { role: Role; joined_at: string; profile: Profile; avatarUrl: string | null };

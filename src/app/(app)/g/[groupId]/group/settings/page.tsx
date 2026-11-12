@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/types";
 import { getGroupContext } from "@/server/data/group";
 import { getNow } from "@/server/data/loop";
+import { AlbumForm } from "./album-form";
 import { LoopSettingsForm } from "./loop-settings-form";
 
 export const metadata: Metadata = { title: "Group settings" };
@@ -55,6 +56,9 @@ export default async function SettingsPage({ params }: PageProps<"/g/[groupId]/g
           currency: group.currency,
         }}
       />
+
+      <h2 className="mt-10 mb-3 px-1 text-lg font-semibold tracking-tight">Apple Shared Album</h2>
+      <AlbumForm groupId={group.id} initial={group.shared_album_url ?? ""} />
 
       <h2 className="mt-10 mb-3 px-1 text-lg font-semibold tracking-tight">Weekly rotation</h2>
       {!group.loop_started_at && (

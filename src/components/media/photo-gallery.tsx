@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Ellipsis } from "lucide-react";
+import { Download, Ellipsis, Share } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Lightbox from "yet-another-react-lightbox";
@@ -119,6 +119,27 @@ export function PhotoGallery({ photos, events }: Props) {
       // Most likely the gallery locked itself meanwhile.
       setIndex(null);
       router.refresh();
+    }
+  }
+
+  /**
+   * Hands the photo to the phone's share sheet (from there: Messages, AirDrop, "Add to Shared
+   * Album", …). Only for normal photos: nothing hidden is ever offered for sharing.
+   */
+  async function sharePhoto() {
+    if (!current || current.hidden) return;
+    try {
+      const response = await fetch(`/api/v1/media/${current.id}/download`);
+      if (!response.ok) throw new Error("download failed");
+      const file = new File([await response.blob()], "next-up-photo.jpg", { type: "image/jpeg" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] });
+      } else {
+        await download(); // no share sheet for files here: saving is the next best thing
+      }
+    } catch (problem) {
+      // Closing the share sheet is not an error.
+      if (!(problem instanceof Error && problem.name === "AbortError")) setError("Couldn't share the photo.");
     }
   }
 
@@ -304,6 +325,13 @@ export function PhotoGallery({ photos, events }: Props) {
             <button key="download" type="button" className="yarl__button" aria-label="Download" onClick={download}>
               <Download className="size-6" aria-hidden />
             </button>,
+            ...(current && !current.hidden
+              ? [
+                  <button key="share" type="button" className="yarl__button" aria-label="Share" onClick={sharePhoto}>
+                    <Share className="size-6" aria-hidden />
+                  </button>,
+                ]
+              : []),
             <button key="more" type="button" className="yarl__button" aria-label="More actions" onClick={() => setSheet("menu")}>
               <Ellipsis className="size-6" aria-hidden />
             </button>,
