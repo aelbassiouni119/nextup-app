@@ -33,6 +33,17 @@ const MESSAGES: Record<string, string> = {
   not_expected: "That person isn't on this event's list.",
   ballot_open: "A vote about this event is already running.",
   too_many_requests: "You've already asked three people this week.",
+  photo_too_large: "That photo is too large. The limit is 25 MB.",
+  upload_failed: "The upload didn't go through. Try again.",
+  move_failed: "Couldn't move the photo. Try again.",
+  not_found: "That's no longer there.",
+  vault_locked: "The hidden gallery is locked. Unlock it first.",
+  not_enrolled: "Set up this device for the hidden gallery first.",
+  needs_fresh_sign_in: "For safety, sign out and sign in again, then set up this device within 10 minutes.",
+  needs_request: "Another device already protects your hidden galleries. Ask to add this one.",
+  waiting: "This device is waiting for approval.",
+  challenge_expired: "That took too long. Try again.",
+  passkey_rejected: "The device check didn't succeed. Try again.",
 };
 
 export function messageFor(code: string | null | undefined): string {

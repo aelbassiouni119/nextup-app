@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/avatar";
 import { BallotBar } from "@/components/loop/ballot-bar";
@@ -71,6 +72,15 @@ export default async function EventPage({ params }: PageProps<"/g/[groupId]/even
           </a>
         )}
       </section>
+
+      {event.status === "completed" && (
+        <Link
+          href={`${base}/memories/${event.id}`}
+          className={buttonVariants({ size: "lg", className: "mb-4 h-12 w-full text-base" })}
+        >
+          Photos and memory
+        </Link>
+      )}
 
       {eventBallot && (
         <section className="mb-4 rounded-card bg-card p-5">
