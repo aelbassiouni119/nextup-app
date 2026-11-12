@@ -1,4 +1,4 @@
-**Standing:** Phases 1-2 merged into `main`. Phase 3 (photos, memory timeline, passkey hidden gallery) built on branch `phase-3-memories`; all checks green; independent review in progress.
+**Standing:** Phases 1-3 merged into `main`. Phase 4 (QR check-in, push notifications) built on branch `phase-4-checkin-push`; checks running; independent review next.
 
 **Done recently:**
 - Whole weekly loop + review fixes (swap/deadline loopholes, late rounds, job isolation, reaching last week's vote)

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import sharp from "sharp";
+import { resetData } from "./helpers";
 import { latestCode, latestLink, mailCount } from "./mailpit";
 
 const OWNER = "owner@test.dev";
@@ -47,6 +48,8 @@ async function createInviteLink(page: Page, groupUrl: string): Promise<string> {
   const link = await page.getByTestId("invite-link").textContent();
   return new URL(link!).pathname;
 }
+
+test.beforeAll(resetData);
 
 test("owner creates a group, invites a friend, manages roles and revokes a link", async ({ browser }) => {
   // 1. The bootstrap owner signs in with an emailed code.

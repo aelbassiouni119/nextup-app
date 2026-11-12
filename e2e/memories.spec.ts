@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addMember, admin, createActor, finishedActivity, jpeg, signInWithCode, sql } from "./helpers";
+import { addMember, admin, createActor, finishedActivity, jpeg, resetData, signInWithCode, sql } from "./helpers";
 
 const SHOTS = process.env.E2E_SCREENSHOT_DIR;
 const shot = async (page: Page, name: string) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
+
+test.beforeAll(resetData);
 
 test.afterAll(async () => {
   // Back to real time for whatever runs next. (The connection is shared by all test files

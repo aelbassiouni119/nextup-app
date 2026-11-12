@@ -19,6 +19,16 @@ const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
 export const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, noSession);
 export const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
 
+/**
+ * Empties the local database: every user and every row. Each test file starts with this, so
+ * the files do not depend on the order they run in.
+ */
+export async function resetData(): Promise<void> {
+  const tables = await sql<{ tablename: string }[]>`select tablename from pg_tables where schemaname = 'public'`;
+  await sql.unsafe(`truncate ${tables.map((t) => `public."${t.tablename}"`).join(", ")} restart identity cascade`);
+  await sql`delete from auth.users`;
+}
+
 export type Actor = { id: string; email: string; name: string; client: SupabaseClient };
 
 /** Creates a member with a name and signs them in once, so they count as a real account. */
@@ -80,11 +90,11 @@ export async function signInWithCode(page: Page, email: string): Promise<void> {
 }
 
 /**
- * Takes a group through one whole week behind the scenes and returns the finished activity:
- * rotation started, organizer picked, go-karting proposed and approved, attendance taken,
- * event closed. `everyone[0]` must be the group's owner.
+ * Takes a group behind the scenes to an approved activity on Saturday 9 January 2027, 19:00
+ * Zurich time: rotation started, organizer picked, go-karting proposed and voted through.
+ * `everyone[0]` must be the group's owner.
  */
-export async function finishedActivity(groupId: string, everyone: Actor[]): Promise<{ eventId: string; organizer: Actor }> {
+export async function approvedActivity(groupId: string, everyone: Actor[]): Promise<{ eventId: string; organizer: Actor }> {
   await setClock("2026-12-31T12:00:00Z");
   await act(everyone[0], "start_loop", { p_group: groupId });
   await runJobsAt("2027-01-04T07:05:00Z");
@@ -103,12 +113,18 @@ export async function finishedActivity(groupId: string, everyone: Actor[]): Prom
   }
 
   const { data: event } = await admin.from("events").select("id").eq("round_id", round!.id).single();
+  return { eventId: event!.id, organizer };
+}
+
+/** As `approvedActivity`, then everyone is marked present and the event is closed. */
+export async function finishedActivity(groupId: string, everyone: Actor[]): Promise<{ eventId: string; organizer: Actor }> {
+  const { eventId, organizer } = await approvedActivity(groupId, everyone);
   await setClock("2027-01-09T18:05:00Z");
   for (const person of everyone) {
-    await act(organizer, "mark_attendance", { p_event: event!.id, p_user: person.id, p_status: "attended" });
+    await act(organizer, "mark_attendance", { p_event: eventId, p_user: person.id, p_status: "attended" });
   }
-  await act(organizer, "complete_event", { p_event: event!.id });
-  return { eventId: event!.id, organizer };
+  await act(organizer, "complete_event", { p_event: eventId });
+  return { eventId, organizer };
 }
 
 /** A real JPEG of the given colour, for upload tests. */

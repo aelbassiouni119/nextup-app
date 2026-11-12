@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { act, addMember, admin, createActor, runJobsAt, setClock, signInWithCode, sql, type Actor } from "./helpers";
+import { act, addMember, admin, createActor, resetData, runJobsAt, setClock, signInWithCode, sql, type Actor } from "./helpers";
 
 const SHOTS = process.env.E2E_SCREENSHOT_DIR;
 const browserErrors: string[] = [];
@@ -29,6 +29,8 @@ async function round(groupId: string) {
     .single();
   return data!;
 }
+
+test.beforeAll(resetData);
 
 test.afterAll(async () => {
   // Back to real time for whatever runs next. (The connection is shared by all test files

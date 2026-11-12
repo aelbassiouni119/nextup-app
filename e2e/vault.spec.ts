@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { addMember, admin, createActor, jpeg, signInWithCode } from "./helpers";
+import { addMember, admin, createActor, jpeg, resetData, signInWithCode } from "./helpers";
 
 /**
  * The hidden gallery, driven with a simulated authenticator (the test stand-in for Face ID).
  * `isUserVerified` plays the role of "the face matched".
  */
+test.beforeAll(resetData);
+
 test("hidden gallery: set up a passkey, unlock, hide a photo, lock, and fail without verification", async ({ page, context }) => {
   test.setTimeout(120_000);
   const cdp = await context.newCDPSession(page);

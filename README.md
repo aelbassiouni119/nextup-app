@@ -3,9 +3,10 @@
 A private app for friend groups. Every week one member is picked to plan an activity, the group
 votes on it, and once it is approved everyone is expected to show up.
 
-**Status: Phases 1 to 3 of 5 are built.** Groups, invitations, the whole weekly loop, and photos
-with a memory timeline and a passkey-protected hidden gallery work. QR check-in, push
-notifications, the ideas bank and the yearly recap are later phases (see [What's next](#whats-next)).
+**Status: Phases 1 to 4 of 5 are built.** Groups, invitations, the whole weekly loop, photos with
+a memory timeline and a passkey-protected hidden gallery, QR check-in and push notifications
+work. The ideas bank, the yearly recap and account export are the last phase (see
+[What's next](#whats-next)).
 
 - Design: [`docs/superpowers/specs/2026-11-11-next-up-design.md`](docs/superpowers/specs/2026-11-11-next-up-design.md)
 - Original brief: [`docs/superpowers/specs/master-prompt.md`](docs/superpowers/specs/master-prompt.md)
@@ -101,6 +102,49 @@ holding your unlocked phone cannot browse it.
 - Limits worth knowing: copies already downloaded or shared elsewhere cannot be protected
   afterwards, and passkeys are tied to the site address, so they must be set up again if the app
   moves to a different domain.
+
+## Check-in
+
+On the day, from an hour before the start, the organizer opens **Start check-in**. Their screen
+shows a QR code with six digits under it; the code changes every few seconds and works once.
+
+- Members open the event on their own phone and tap **Scan code** (uses the camera), or type
+  the six digits. Scanning with the phone's Camera app works too: it opens a page with one
+  "Check in" button.
+- Both phones confirm: the member sees "You're checked in", and the organizer's list shows them
+  within a few seconds.
+- A member can only check in themself, only if they are on the event's list, and only while
+  check-in is open. Someone excused is told so and stays excused.
+- The organizer can still mark people by hand (for a phone that won't scan).
+- When the event is closed after a check-in, everyone who did not check in counts as missed.
+- "My attendance" (Group tab) shows your own record.
+
+What it is not: a tap between phones, and not proof of being in the room. A web app cannot use
+NFC between iPhones. A rotating code makes checking in from elsewhere awkward (someone would
+have to relay a fresh code every few seconds); it cannot rule it out.
+
+## Push notifications
+
+Everything in the in-app notification list can also arrive as a push notification.
+
+- **Turning it on:** Profile → Notification settings → "Turn on notifications on this device".
+  The phone asks for permission once, after that tap.
+- **iPhone:** push only works when Next Up was added to the Home Screen from Safari (iOS 16.4 or
+  later). The settings screen shows the four steps when it detects an iPhone that is not installed.
+- **Settings:** switch push off entirely, mute groups of notifications (votes and proposals,
+  reminders, rotation changes), and set quiet hours in your timezone. During quiet hours nothing
+  is pushed; it arrives when they end, unless it is by then more than 12 hours old.
+- Security notices (a new device for the hidden gallery, a photo removal request to an admin)
+  cannot be muted.
+- Nothing is pushed for photo uploads, and a push never contains anything from the hidden gallery.
+- **Local setup:** `npm run push:setup` creates the keys and tells the local database where to
+  trigger delivery; restart `npm run dev` afterwards. Running the tests clears that setting, so
+  run it again after `npm test`.
+
+How delivery works: every minute the database checks whether anything is waiting and, if so,
+calls the app's delivery endpoint (protected by a shared secret). The endpoint sends each
+notification to the person's devices once, removes devices the push service reports as gone, and
+retries passing failures up to three times.
 
 ### How it keeps running
 
@@ -217,8 +261,12 @@ The app has only been run locally. To put it online you will need:
   photos the browser cannot shrink itself, such as HEIC outside Safari, may be refused.
 - The simulated-passkey browser test runs in Chromium; on a real iPhone the passkey flow has not
   been tried yet.
-- Attendance is marked by hand by the organizer for now. QR check-in comes in Phase 4.
-- Notifications are in-app only for now; push to the phone comes in Phase 4.
+- Push delivery to a real phone has not been tried yet: the automated tests cover the delivery
+  logic with a stand-in for the push service, and the settings screen in a headless browser
+  (which always reports notifications as blocked). Camera scanning of the QR code is likewise
+  untested on a real phone; typing the six digits is tested end to end.
+- For push on a deployment: set the four push variables, and insert the delivery URL and secret
+  into the `job_config` table (see `scripts/push-setup.ts` for the two rows).
 - Loop setting changes apply from the next week; deadlines already running keep their time.
 - Sign-in code requests are limited to 5 per email address and 20 per network address in 15
   minutes, and one invitation link can start at most 60 new accounts a day. The network address
@@ -239,5 +287,4 @@ The app has only been run locally. To put it online you will need:
 
 | Phase | Contents |
 | --- | --- |
-| 4. Check-in and push | Rotating QR check-in, manual backup, push notifications, iPhone install guide |
 | 5. Extras | Ideas bank, yearly recap, Apple Shared Album link, account export and deletion, native iOS feasibility notes |
