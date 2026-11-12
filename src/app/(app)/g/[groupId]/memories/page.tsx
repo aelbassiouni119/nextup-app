@@ -1,9 +1,10 @@
-import { ChevronRight, Images, Lock, Search } from "lucide-react";
+import { ChevronRight, Images, Lock, PartyPopper, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { formatDay, zonedParts } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { getGroupContext } from "@/server/data/group";
 import { listMemories } from "@/server/data/media";
@@ -14,7 +15,11 @@ export default async function MemoriesPage({ params, searchParams }: PageProps<"
   const [{ groupId }, query] = await Promise.all([params, searchParams]);
   const { group, members } = await getGroupContext(groupId);
   const base = `/g/${group.id}/memories`;
-  const all = await listMemories(group.id);
+  const supabase = await createClient();
+  const [all, { data: recapYears }] = await Promise.all([
+    listMemories(group.id),
+    supabase.rpc("recap_years", { p_group: group.id }),
+  ]);
 
   const yearOf = (iso: string) => zonedParts(new Date(iso), group.timezone).date.slice(0, 4);
   const years = [...new Set(all.map((m) => yearOf(m.startsAt)))];
@@ -47,6 +52,15 @@ export default async function MemoriesPage({ params, searchParams }: PageProps<"
             <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
           </Link>
         </li>
+        {((recapYears ?? []) as number[]).map((recapYear) => (
+          <li key={recapYear}>
+            <Link href={`/g/${group.id}/recap/${recapYear}`} className="flex min-h-14 items-center gap-3 px-5 py-3 active:bg-muted">
+              <PartyPopper className="size-5 text-muted-foreground" aria-hidden />
+              <span className="flex-1 text-[16px] font-medium">Your {recapYear} recap</span>
+              <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+            </Link>
+          </li>
+        ))}
         <li>
           <Link href={`${base}/hidden`} className="flex min-h-14 items-center gap-3 px-5 py-3 active:bg-muted">
             <Lock className="size-5 text-muted-foreground" aria-hidden />
