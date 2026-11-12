@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 import { insertGroup, insertMember } from "./fixtures";
-import { admin, anonClient, createUser, expectError, sql, type TestUser } from "./helpers";
+import { admin, anonClient, createUser, expectError, signInAs, sql, type TestUser } from "./helpers";
 import { advanceClock, loopWithEvent, notificationsOf, setClock, type EventRow, type Loop } from "./loop";
 import { clearBuckets, insertAsset, unlock, visibleIds, type Asset } from "./media-helpers";
 
@@ -57,7 +57,7 @@ test("a session for one group does not reveal another group's hidden photos", as
 
 test("clients cannot create or extend a session, or write media rows", async () => {
   const session = await member.client.from("vault_unlock_sessions").insert({
-    user_id: member.id, group_id: g.group, started_at: new Date().toISOString(),
+    user_id: member.id, group_id: g.group, session_id: "made-up", started_at: new Date().toISOString(),
     expires_at: new Date(Date.now() + 3_600_000).toISOString(),
   });
   expect(session.error).not.toBeNull();
@@ -177,6 +177,14 @@ test("a user reads their passkeys without key material; never someone else's", a
   expect((await member.client.from("vault_credentials").select("public_key")).error).not.toBeNull();
   expect((await member.client.from("vault_credentials").select("counter")).error).not.toBeNull();
   expect((await g.users[0].client.from("vault_credentials").select("id")).data).toEqual([]);
+});
+
+test("unlocking on one device does not unlock another device signed in to the same account", async () => {
+  await unlock(member, g.group);
+  const secondDevice = await signInAs(member.email);
+  const seen = await secondDevice.from("media_assets").select("id").eq("group_id", g.group);
+  expect(seen.data!.map((r) => r.id)).toEqual([normal.id]);
+  expect(await visibleIds(member, g.group)).toEqual([normal.id, hidden.id]);
 });
 
 test("lock_vault ends the caller's session at once", async () => {

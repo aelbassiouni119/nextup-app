@@ -62,13 +62,16 @@ create table public.vault_enrolments (
   decided_at   timestamptz
 );
 
--- "This person may see this group's hidden photos until expires_at."
+-- "This person, on this signed-in device, may see this group's hidden photos until expires_at."
+-- `session_id` is the id of the sign-in session that did the passkey check. Unlocking on one
+-- phone therefore does not unlock another device that is signed in to the same account.
 create table public.vault_unlock_sessions (
   user_id    uuid not null references public.profiles (id) on delete cascade,
   group_id   uuid not null references public.groups (id) on delete cascade,
+  session_id text not null,
   started_at timestamptz not null,
   expires_at timestamptz not null,
-  primary key (user_id, group_id)
+  primary key (user_id, group_id, session_id)
 );
 
 -- One-time challenges for passkey ceremonies. Server only.
@@ -92,7 +95,9 @@ set search_path = public, extensions
 as $$
   select exists (
     select 1 from public.vault_unlock_sessions
-    where user_id = auth.uid() and group_id = p_group and expires_at > public.app_now()
+    where user_id = auth.uid() and group_id = p_group
+      and session_id = (auth.jwt() ->> 'session_id')
+      and expires_at > public.app_now()
   );
 $$;
 
@@ -241,7 +246,8 @@ returns void
 language sql security definer
 set search_path = public, extensions
 as $$
-  delete from public.vault_unlock_sessions where user_id = auth.uid() and group_id = p_group;
+  delete from public.vault_unlock_sessions
+   where user_id = auth.uid() and group_id = p_group and session_id = (auth.jwt() ->> 'session_id');
 $$;
 
 -- The memory timeline: finished activities, newest first. Runs with the caller's own rights,

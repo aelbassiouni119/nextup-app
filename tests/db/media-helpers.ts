@@ -42,12 +42,23 @@ export async function insertAsset(
   return { id, paths };
 }
 
-/** Gives the user a live unlock session for the group, lasting `minutes` on the database clock. */
+/** The id of the sign-in session behind a test user's client (the `session_id` claim of its token). */
+export async function sessionIdOf(user: TestUser): Promise<string> {
+  const { data } = await user.client.auth.getSession();
+  const payload = JSON.parse(Buffer.from(data.session!.access_token.split(".")[1], "base64url").toString());
+  return payload.session_id;
+}
+
+/**
+ * Gives the user's current sign-in session a live unlock for the group, lasting `minutes`
+ * on the database clock.
+ */
 export async function unlock(user: TestUser, group: string, minutes = 5): Promise<void> {
+  const session = await sessionIdOf(user);
   await sql`
-    insert into public.vault_unlock_sessions (user_id, group_id, started_at, expires_at)
-    values (${user.id}, ${group}, public.app_now(), public.app_now() + make_interval(mins => ${minutes}))
-    on conflict (user_id, group_id) do update
+    insert into public.vault_unlock_sessions (user_id, group_id, session_id, started_at, expires_at)
+    values (${user.id}, ${group}, ${session}, public.app_now(), public.app_now() + make_interval(mins => ${minutes}))
+    on conflict (user_id, group_id, session_id) do update
       set started_at = excluded.started_at, expires_at = excluded.expires_at`;
 }
 
