@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "db:reset": "supabase db reset",
     "env:local": "bash scripts/dev-env.sh",
-    "seed:demo": "tsx scripts/seed-demo.ts"
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "push:setup": "tsx scripts/push-setup.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

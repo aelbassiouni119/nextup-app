@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 /** Paths that can be opened without being signed in. */
-const PUBLIC_PREFIXES = ["/sign-in", "/auth/", "/invite/", "/api/v1/auth/"];
+// `/api/v1/jobs/` is called by the database scheduler and checks its own shared secret.
+const PUBLIC_PREFIXES = ["/sign-in", "/auth/", "/invite/", "/api/v1/auth/", "/api/v1/jobs/"];
 
 function isPublic(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix));
@@ -50,5 +51,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Everything except Next internals and static files.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/|sw.js|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
 };

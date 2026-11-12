@@ -70,6 +70,14 @@ export default async function ProfilePage() {
         </Link>
       </section>
 
+      <Link
+        href="/profile/notifications"
+        className="mt-10 flex min-h-14 items-center justify-between rounded-card bg-card px-5 py-3 text-[16px] font-medium active:bg-muted"
+      >
+        Notification settings
+        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+      </Link>
+
       <Passkeys passkeys={passkeys} pending={pendingDevice} />
 
       <div className="mt-8">
