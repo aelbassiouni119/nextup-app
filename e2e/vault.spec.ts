@@ -24,6 +24,7 @@ test("hidden gallery: set up a passkey, unlock, hide a photo, lock, and fail wit
 
   // One photo in the normal gallery.
   await page.goto(`${base}/photos`);
+  await page.waitForLoadState("networkidle"); // the upload control only reacts once the page is active
   await page.getByLabel("Choose photos to add").setInputFiles({ name: "one.jpg", mimeType: "image/jpeg", buffer: await jpeg("#264653") });
   await expect(page.getByText("Added")).toBeVisible({ timeout: 30_000 });
   const { data: before } = await admin.from("media_assets").select("id, path_thumb").eq("group_id", groupId).single();
