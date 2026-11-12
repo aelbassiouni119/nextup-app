@@ -19,6 +19,9 @@ export default defineConfig({
   reporter: "list",
   globalSetup: "./e2e/global-setup.ts",
   globalTeardown: "./e2e/global-teardown.ts",
+  // The dev server compiles each screen the first time it is opened, which can take longer
+  // than the default five seconds on a busy machine.
+  expect: { timeout: 15_000 },
   use: { baseURL: ORIGIN, trace: "retain-on-failure" },
   projects: [
     { name: "iphone", use: { ...devices["iPhone 14"] }, testIgnore: ["**/vault.spec.ts", "**/push.spec.ts"] },

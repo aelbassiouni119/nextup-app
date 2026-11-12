@@ -118,6 +118,7 @@ test("extras: ideas become a proposal, the recap plays, the album link opens, da
   await ownerPage.getByLabel("Album link").fill("https://www.icloud.com/sharedalbum/#B0aGWZuqDGXYZ");
   await ownerPage.getByRole("button", { name: "Save album link" }).click();
   await expect(ownerPage.getByText("Saved.")).toBeVisible();
+  await ownerPage.waitForLoadState("networkidle"); // the screen refreshes itself after saving
 
   await page.goto(`/g/${groupId}/memories/photos`);
   const album = page.getByRole("link", { name: "Open Apple Shared Album" });
