@@ -72,12 +72,56 @@ export async function storePhoto(input: NewPhoto): Promise<string> {
   return assetId;
 }
 
+/** Files of one photo that are currently in a bucket. Throws if the bucket cannot be read. */
+async function filesIn(bucket: Bucket, groupId: string, assetId: string): Promise<string[]> {
+  const folder = `${groupId}/${assetId}`;
+  const { data, error } = await adminClient().storage.from(bucket).list(folder);
+  if (error) throw new Error("move_failed");
+  return (data ?? []).map((file) => `${folder}/${file.name}`);
+}
+
+/** Runs `work` while holding the photo's move lock. Throws "busy" if another move or delete holds it. */
+async function withMoveLock<T>(assetId: string, work: () => Promise<T>): Promise<T> {
+  const admin = adminClient();
+  const { data: claimed, error } = await admin.rpc("claim_media_move", { p_asset: assetId });
+  if (error) throw new Error("move_failed");
+  if (claimed !== true) throw new Error("busy");
+  try {
+    return await work();
+  } finally {
+    await admin.rpc("release_media_move", { p_asset: assetId });
+  }
+}
+
+/** Moves every file of the photo that is still in `source` over to `target`. */
+async function moveFiles(groupId: string, assetId: string, source: Bucket, target: Bucket): Promise<void> {
+  const admin = adminClient();
+  for (const path of await filesIn(source, groupId, assetId)) {
+    const file = path.split("/").pop() as (typeof FILES)[number];
+    const { data: blob, error: readError } = await admin.storage.from(source).download(path);
+    if (readError || !blob) throw new Error("move_failed");
+    const { error: writeError } = await admin.storage.from(target).upload(path, Buffer.from(await blob.arrayBuffer()), {
+      contentType: CONTENT_TYPE[file] ?? "application/octet-stream",
+      upsert: true,
+      // Hidden files must not linger in browser or proxy caches.
+      cacheControl: target === "vault" ? "0" : "3600",
+    });
+    if (writeError) throw new Error("move_failed");
+    const { error: removeError } = await admin.storage.from(source).remove([path]);
+    if (removeError) throw new Error("move_failed");
+  }
+  // Only a source that is verifiably empty counts as moved.
+  if ((await filesIn(source, groupId, assetId)).length > 0) throw new Error("move_failed");
+}
+
 /**
  * Moves a photo into the hidden gallery or back.
  *
  * The row is flipped first, so the photo disappears from every normal query at once. Then
- * the files change bucket, and their old location is emptied, which also kills any link
- * that was handed out before. Running it again after an interruption finishes the job.
+ * the files change bucket and their old location is emptied, which also kills any link that
+ * was handed out before. `bucket` is only updated once the old location is verifiably empty;
+ * if anything fails on the way, the row keeps saying where the files really are and
+ * `reconcileMoves` finishes the job later.
  */
 export async function setHidden(assetId: string, hidden: boolean): Promise<void> {
   const admin = adminClient();
@@ -87,30 +131,61 @@ export async function setHidden(assetId: string, hidden: boolean): Promise<void>
   const target: Bucket = hidden ? "vault" : "media";
   const source: Bucket = hidden ? "media" : "vault";
 
-  const flipped = await admin.from("media_assets").update({ hidden }).eq("id", assetId);
-  if (flipped.error) throw new Error("move_failed");
+  await withMoveLock(assetId, async () => {
+    const flipped = await admin.from("media_assets").update({ hidden }).eq("id", assetId);
+    if (flipped.error) throw new Error("move_failed");
 
-  for (const path of pathsFor(asset.group_id, assetId)) {
-    const { data: blob } = await admin.storage.from(source).download(path);
-    if (!blob) continue; // already moved by an earlier, interrupted run
-    const file = path.split("/").pop() as (typeof FILES)[number];
-    const body = Buffer.from(await blob.arrayBuffer());
-    const { error } = await admin.storage.from(target).upload(path, body, { contentType: CONTENT_TYPE[file], upsert: true });
-    if (error) throw new Error("move_failed");
-    await admin.storage.from(source).remove([path]);
-  }
+    await moveFiles(asset.group_id, assetId, source, target);
 
-  await admin.from("media_assets").update({ bucket: target }).eq("id", assetId);
+    const settled = await admin.from("media_assets").update({ bucket: target }).eq("id", assetId);
+    if (settled.error) throw new Error("move_failed");
+  });
 }
 
-/** Deletes a photo's files (wherever a move may have left them) and its row. */
+/**
+ * Finishes moves that were interrupted: photos whose row says "hidden" while their files
+ * are not (yet) recorded as being in the vault, or the other way round. Safe to run any
+ * time; returns how many it completed.
+ */
+export async function reconcileMoves(): Promise<number> {
+  const admin = adminClient();
+  const { data } = await admin
+    .from("media_assets")
+    .select("id, hidden, bucket")
+    .or("and(hidden.eq.true,bucket.eq.media),and(hidden.eq.false,bucket.eq.vault)")
+    .limit(50);
+
+  let repaired = 0;
+  for (const row of data ?? []) {
+    try {
+      await setHidden(row.id, row.hidden);
+      repaired += 1;
+    } catch (error) {
+      console.error("media reconcile failed", row.id, error);
+    }
+  }
+  return repaired;
+}
+
+/**
+ * Deletes a photo's files (wherever a move may have left them) and then its row.
+ * The row only goes once both buckets are verifiably empty, so a failure never leaves
+ * files that nothing points to.
+ */
 export async function deletePhoto(assetId: string): Promise<void> {
   const admin = adminClient();
   const { data: asset } = await admin.from("media_assets").select("id, group_id").eq("id", assetId).maybeSingle();
   if (!asset) return;
 
-  const paths = pathsFor(asset.group_id, assetId);
-  await admin.storage.from("media").remove(paths);
-  await admin.storage.from("vault").remove(paths);
-  await admin.from("media_assets").delete().eq("id", assetId);
+  await withMoveLock(assetId, async () => {
+    for (const bucket of ["media", "vault"] as const) {
+      const paths = await filesIn(bucket, asset.group_id, assetId);
+      if (paths.length === 0) continue;
+      const { error } = await admin.storage.from(bucket).remove(paths);
+      if (error) throw new Error("delete_failed");
+      if ((await filesIn(bucket, asset.group_id, assetId)).length > 0) throw new Error("delete_failed");
+    }
+    const { error } = await admin.from("media_assets").delete().eq("id", assetId);
+    if (error) throw new Error("delete_failed");
+  });
 }

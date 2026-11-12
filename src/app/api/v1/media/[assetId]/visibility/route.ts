@@ -21,6 +21,9 @@ export async function POST(request: NextRequest, { params }: RouteContext<"/api/
     await setHidden(asset.id, body.hidden);
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof Error && error.message === "busy") {
+      return NextResponse.json({ error: "busy" }, { status: 409 });
+    }
     console.error("media move failed", error);
     return NextResponse.json({ error: "move_failed" }, { status: 500 });
   }

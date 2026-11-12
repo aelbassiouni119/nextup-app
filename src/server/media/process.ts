@@ -10,6 +10,23 @@ const THUMB_SIZE = 400; // the square shown in grids
 
 type PhotoType = "jpeg" | "png" | "webp" | "heic";
 
+/** No phone camera produces more than this; anything larger is refused before decoding. */
+const MAX_PIXELS = 50_000_000;
+
+/**
+ * The largest image size a HEIC file declares (its `ispe` boxes: width and height as
+ * 32-bit numbers). Read from the raw bytes so that an absurd size can be refused without
+ * decoding anything. Returns 0 when the file declares none.
+ */
+function heicPixels(bytes: Buffer): number {
+  let largest = 0;
+  for (let at = bytes.indexOf("ispe"); at !== -1; at = bytes.indexOf("ispe", at + 4)) {
+    if (at + 16 > bytes.length) break;
+    largest = Math.max(largest, bytes.readUInt32BE(at + 8) * bytes.readUInt32BE(at + 12));
+  }
+  return largest;
+}
+
 const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "mif1", "msf1"]);
 
 /**
@@ -45,6 +62,11 @@ export async function processPhoto(bytes: Buffer): Promise<ProcessedPhoto> {
   const type = detectPhotoType(bytes);
   if (!type) throw new Error("unsupported_image");
 
+  if (type === "heic") {
+    const pixels = heicPixels(bytes);
+    if (pixels === 0 || pixels > MAX_PIXELS) throw new Error("unsupported_image");
+  }
+
   try {
     const source =
       type === "heic"
@@ -52,13 +74,16 @@ export async function processPhoto(bytes: Buffer): Promise<ProcessedPhoto> {
         : bytes;
 
     // `rotate()` applies the orientation the camera recorded, before that record is dropped.
-    const upright = () => sharp(source, { limitInputPixels: 100_000_000, failOn: "error" }).rotate();
+    const upright = () => sharp(source, { limitInputPixels: MAX_PIXELS, failOn: "error" }).rotate();
 
-    const [original, display, thumb] = await Promise.all([
-      upright().resize(ORIGINAL_MAX, ORIGINAL_MAX, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer({ resolveWithObject: true }),
-      upright().resize(DISPLAY_MAX, DISPLAY_MAX, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer(),
-      upright().resize(THUMB_SIZE, THUMB_SIZE, { fit: "cover" }).webp({ quality: 78 }).toBuffer(),
-    ]);
+    // One after the other: three decodes of a large photo at once would triple the memory.
+    const original = await upright()
+      .resize(ORIGINAL_MAX, ORIGINAL_MAX, { fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 90 })
+      .toBuffer({ resolveWithObject: true });
+    // The smaller sizes are made from the already-reduced copy, not from the upload again.
+    const display = await sharp(original.data).resize(DISPLAY_MAX, DISPLAY_MAX, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+    const thumb = await sharp(original.data).resize(THUMB_SIZE, THUMB_SIZE, { fit: "cover" }).webp({ quality: 78 }).toBuffer();
 
     return { original: original.data, display, thumb, width: original.info.width, height: original.info.height };
   } catch {

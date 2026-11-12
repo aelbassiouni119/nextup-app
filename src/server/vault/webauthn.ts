@@ -22,7 +22,13 @@ import { ENROLMENT_WAIT_HOURS, enrolmentDecision, relyingParty, type EnrolmentDe
 
 type Transports = WebAuthnCredential["transports"];
 
-export type Caller = { id: string; email: string; lastSignInAt: Date | null; sessionId: string };
+export type Caller = {
+  id: string;
+  email: string;
+  /** When the sign-in session on this device began. */
+  signedInAt: Date | null;
+  sessionId: string;
+};
 
 /** The signed-in person and the id of their sign-in session on this device, or null. */
 export async function getCaller(): Promise<Caller | null> {
@@ -36,10 +42,12 @@ export async function getCaller(): Promise<Caller | null> {
   const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()) as { session_id?: string; sub?: string };
   if (!claims.session_id || claims.sub !== auth.user.id) return null;
 
+  const { data: started } = await adminClient().rpc("auth_session_started", { p_session: claims.session_id });
+
   return {
     id: auth.user.id,
     email: auth.user.email ?? "",
-    lastSignInAt: auth.user.last_sign_in_at ? new Date(auth.user.last_sign_in_at) : null,
+    signedInAt: started ? new Date(started) : null,
     sessionId: claims.session_id,
   };
 }
@@ -73,10 +81,16 @@ async function dbNow(): Promise<Date> {
 
 /** Whether this person may add a passkey on this device right now, and what stands in the way. */
 export async function enrolmentState(caller: Caller) {
-  const [credentials, enrolment, now] = await Promise.all([credentialsOf(caller.id), openEnrolment(caller.id), dbNow()]);
+  const [credentials, enrolment, now, profile] = await Promise.all([
+    credentialsOf(caller.id),
+    openEnrolment(caller.id),
+    dbNow(),
+    adminClient().from("profiles").select("vault_ever_enrolled").eq("id", caller.id).maybeSingle(),
+  ]);
   const decision: EnrolmentDecision = enrolmentDecision({
     credentialCount: credentials.length,
-    lastSignInAt: caller.lastSignInAt,
+    everEnrolled: profile.data?.vault_ever_enrolled === true,
+    signedInAt: caller.signedInAt,
     enrolment,
     now,
     realNow: new Date(),
@@ -137,6 +151,12 @@ export async function verifyRegistration(caller: Caller, response: RegistrationR
   });
   if (error) throw new Error("passkey_rejected");
 
+  await admin.from("profiles").update({ vault_ever_enrolled: true }).eq("id", caller.id);
+  // The person hears about every new device, so one they did not add does not go unnoticed.
+  await tellOwner(caller.id, "passkey_added", `passkey-added:${credential.id}`,
+    "A device can now open your hidden galleries",
+    "If that wasn't you, remove it in your profile and change your email password.");
+
   if (state.enrolment) {
     await admin.from("vault_enrolments").update({ status: "used", decided_at: new Date().toISOString() }).eq("id", state.enrolment.id);
   }
@@ -153,33 +173,52 @@ export async function requestEnrolment(caller: Caller): Promise<void> {
     .select("id")
     .single();
 
-  // Tell the person on their other devices: if this was not them, they can ignore or remove it.
-  const { data: groups } = await admin.from("group_members").select("group_id").eq("user_id", caller.id).limit(1);
-  if (groups?.[0] && data) {
-    await admin.rpc("notify", {
-      p_user: caller.id,
-      p_group: groups[0].group_id,
-      p_kind: "passkey_requested",
-      p_title: "A new device asked to open hidden galleries",
-      p_body: "Approve it from your profile on a device that already can, or it becomes usable in 24 hours. Not you? Cancel it there.",
-      p_link: "/profile",
-      p_dedupe: `enrolment:${data.id}`,
-    });
+  // Tell the person on their other devices: if this was not them, they can cancel it.
+  if (data) {
+    await tellOwner(caller.id, "passkey_requested", `enrolment:${data.id}`,
+      "A new device asked to open hidden galleries",
+      "Approve it from your profile on a device that already can, or it becomes usable in 24 hours. Not you? Cancel it there.");
   }
 }
 
-/** Approves a pending request. Only from a device that has itself unlocked a hidden gallery just now. */
-export async function approveEnrolment(caller: Caller, enrolmentId: string): Promise<void> {
+/** An in-app notice to the account itself about a change to its hidden-gallery devices. */
+async function tellOwner(userId: string, kind: string, dedupe: string, title: string, body: string): Promise<void> {
   const admin = adminClient();
+  const { data: groups } = await admin.from("group_members").select("group_id").eq("user_id", userId).limit(1);
+  if (!groups?.[0]) return;
+  await admin.rpc("notify", {
+    p_user: userId, p_group: groups[0].group_id, p_kind: kind, p_title: title, p_body: body, p_link: "/profile", p_dedupe: dedupe,
+  });
+}
+
+/** True when this device has a live unlock for any group: proof that its owner just passed a device check. */
+async function hasLiveUnlock(caller: Caller): Promise<boolean> {
   const now = await dbNow();
-  const { data: live } = await admin
+  const { data } = await adminClient()
     .from("vault_unlock_sessions")
     .select("group_id")
     .eq("user_id", caller.id)
     .eq("session_id", caller.sessionId)
     .gt("expires_at", now.toISOString())
     .limit(1);
-  if (!live?.length) throw new Error("vault_locked");
+  return !!data?.length;
+}
+
+/**
+ * Removes one of the caller's own passkeys. Only from a device that has just unlocked:
+ * otherwise anyone who got into the account could remove them all and start over.
+ */
+export async function removeCredential(caller: Caller, credentialId: string): Promise<void> {
+  if (!(await hasLiveUnlock(caller))) throw new Error("vault_locked");
+  const { data } = await adminClient().from("vault_credentials").delete().eq("id", credentialId).eq("user_id", caller.id).select("id");
+  if (!data?.length) throw new Error("not_found");
+}
+
+/** Approves a pending request. Only from a device that has itself unlocked a hidden gallery just now. */
+export async function approveEnrolment(caller: Caller, enrolmentId: string): Promise<void> {
+  const admin = adminClient();
+  const now = await dbNow();
+  if (!(await hasLiveUnlock(caller))) throw new Error("vault_locked");
 
   const { data } = await admin
     .from("vault_enrolments")
@@ -250,16 +289,18 @@ export async function verifyUnlock(caller: Caller, response: AuthenticationRespo
   }).catch(() => null);
   if (!verification?.verified || !verification.authenticationInfo.userVerified) throw new Error("passkey_rejected");
 
-  await admin
+  const counted = await admin
     .from("vault_credentials")
     .update({ counter: verification.authenticationInfo.newCounter, last_used_at: new Date().toISOString() })
     .eq("id", credential.id);
+  if (counted.error) throw new Error("server_error");
 
-  const { data: until } = await admin.rpc("open_vault_session", {
+  const { data: until, error } = await admin.rpc("open_vault_session", {
     p_user: caller.id,
     p_group: pending.group_id,
     p_session: caller.sessionId,
   });
+  if (error || !until) throw new Error("server_error");
   return { groupId: pending.group_id, until: new Date(until) };
 }
 

@@ -14,9 +14,14 @@ export async function POST(request: NextRequest) {
   if (!caller) return unauthenticated();
   const body = (await request.json().catch(() => ({}))) ?? {};
   try {
-    if (isUuid(body.approve)) await approveEnrolment(caller, body.approve);
-    else if (isUuid(body.cancel)) await cancelEnrolment(caller, body.cancel);
-    else await requestEnrolment(caller);
+    if ("approve" in body || "cancel" in body) {
+      // A malformed id must not fall through and create a request.
+      if (isUuid(body.approve)) await approveEnrolment(caller, body.approve);
+      else if (isUuid(body.cancel)) await cancelEnrolment(caller, body.cancel);
+      else return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+    } else {
+      await requestEnrolment(caller);
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     return vaultError(error);

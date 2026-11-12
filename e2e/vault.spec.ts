@@ -47,13 +47,14 @@ test("hidden gallery: set up a passkey, unlock, hide a photo, lock, and fail wit
   expect((await friend.client.storage.from("media").createSignedUrl(before!.path_thumb, 60)).error).not.toBeNull();
   expect((await friend.client.storage.from("vault").createSignedUrl(before!.path_thumb, 60)).error).not.toBeNull();
 
-  // It is in the hidden gallery for the device that unlocked.
+  // Leaving the hidden gallery locked it. Opening it again needs a new device check.
   await page.goto(`${base}/hidden`);
-  if (await page.getByRole("button", { name: "Unlock" }).isVisible()) {
-    // Leaving the page locked it (as designed); unlock again.
-    await page.getByRole("button", { name: "Unlock" }).click();
-  }
+  await expect(page.getByRole("heading", { name: "Locked" })).toBeVisible();
+  expect((await page.request.get(`/api/v1/vault/media/${before!.id}/url?size=thumb`)).status()).toBe(423);
+  await page.getByRole("button", { name: "Unlock" }).click();
   await expect(page.getByRole("button", { name: /^Open photo/ })).toHaveCount(1);
+  // The thumbnail arrives through a 60-second link fetched for this tile.
+  await expect(page.locator("main li img")).toHaveCount(1);
   expect((await page.request.get(`/api/v1/vault/media/${before!.id}/url?size=thumb`)).status()).toBe(200);
 
   // Lock: the page shows the padlock and the server refuses links.
@@ -65,7 +66,8 @@ test("hidden gallery: set up a passkey, unlock, hide a photo, lock, and fail wit
   // "The face did not match": no user verification, no unlock.
   await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
   await page.getByRole("button", { name: "Unlock" }).click();
-  await page.waitForTimeout(1500);
+  // The button comes back once the device prompt has failed; the gallery stays locked.
+  await expect(page.getByRole("button", { name: "Unlock" })).toBeEnabled();
   await expect(page.getByRole("heading", { name: "Locked" })).toBeVisible();
   expect((await page.request.get(`/api/v1/vault/media/${before!.id}/url?size=thumb`)).status()).toBe(423);
 
@@ -78,8 +80,15 @@ test("hidden gallery: set up a passkey, unlock, hide a photo, lock, and fail wit
   await expect(page.getByRole("heading", { name: "Nothing hidden yet" })).toBeVisible();
   expect((await friend.client.from("media_assets").select("id").eq("group_id", groupId)).data).toHaveLength(1);
 
-  // The profile lists this device.
+  // A copy of the unlocked page restored by the Back button does not show hidden photos
+  // once the session is over: it checks with the server and blanks itself.
+  await page.getByRole("button", { name: "Lock" }).click();
+  await expect(page.getByRole("heading", { name: "Locked" })).toBeVisible();
+
+  // The profile lists this device. Removing it needs a device that has just unlocked.
   await page.goto("/profile");
   await expect(page.getByRole("heading", { name: "Hidden gallery devices" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Unlock a hidden gallery on this device first")).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove" })).toHaveCount(1);
 });

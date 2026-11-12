@@ -2,7 +2,7 @@
 
 import { Download, Ellipsis } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
@@ -17,6 +17,40 @@ type Props = {
   /** Activities a photo can be attached to. */
   events: { id: string; label: string }[];
 };
+
+/** Shown for a hidden photo until its short-lived link has arrived. */
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+
+/**
+ * A hidden photo's thumbnail. Its link lasts 60 seconds, so it is only requested when the
+ * tile is about to be seen; once loaded the picture stays on screen.
+ */
+function HiddenThumb({ assetId }: { assetId: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const holder = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const element = holder.current;
+    if (!element || src) return;
+    const observer = new IntersectionObserver(async ([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      const response = await fetch(`/api/v1/vault/media/${assetId}/url?size=thumb`);
+      if (response.ok) setSrc((await response.json()).url);
+    }, { rootMargin: "200px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [assetId, src]);
+
+  return (
+    <span ref={holder} className="block size-full">
+      {src && (
+        // eslint-disable-next-line @next/next/no-img-element -- 60-second link to a hidden photo
+        <img src={src} alt="" className="size-full object-cover" />
+      )}
+    </span>
+  );
+}
 
 type Sheet = "menu" | "caption" | "attach" | "report" | "delete";
 
@@ -79,7 +113,13 @@ export function PhotoGallery({ photos, events }: Props) {
       return;
     }
     const response = await fetch(`/api/v1/vault/media/${current.id}/url?size=original`);
-    if (response.ok) window.location.assign((await response.json()).url);
+    if (response.ok) {
+      window.location.assign((await response.json()).url);
+    } else {
+      // Most likely the gallery locked itself meanwhile.
+      setIndex(null);
+      router.refresh();
+    }
   }
 
   async function setHidden(hidden: boolean) {
@@ -224,9 +264,13 @@ export function PhotoGallery({ photos, events }: Props) {
               className="block size-full outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
               aria-label={`Open photo${photo.caption ? `: ${photo.caption}` : ""}, added by ${photo.uploaderName}`}
             >
-              {photo.thumbUrl && (
-                // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived link; must not be cached by the image optimizer
-                <img src={photo.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />
+              {photo.hidden ? (
+                <HiddenThumb assetId={photo.id} />
+              ) : (
+                photo.thumbUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived link; must not be cached by the image optimizer
+                  <img src={photo.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />
+                )
               )}
             </button>
           </li>
@@ -241,7 +285,7 @@ export function PhotoGallery({ photos, events }: Props) {
           closeSheet();
         }}
         slides={photos.map((photo) => ({
-          src: fresh[photo.id] ?? photo.displayUrl ?? photo.thumbUrl ?? "",
+          src: fresh[photo.id] ?? photo.displayUrl ?? photo.thumbUrl ?? BLANK,
           alt: photo.caption ?? "",
           width: photo.width,
           height: photo.height,

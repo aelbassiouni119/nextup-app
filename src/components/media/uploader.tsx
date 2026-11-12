@@ -48,7 +48,9 @@ function send(body: FormData, onProgress: (fraction: number) => void): Promise<{
       } catch {
         // not JSON: fall through to the generic message
       }
-      resolve({ ok: false, error: request.status === 413 ? "photo_too_large" : code });
+      // 413 can also come from the hosting platform, without a JSON body.
+      const known = request.status === 413 ? "photo_too_large" : code === "unsupported_image" ? "unsupported_photo" : code;
+      resolve({ ok: false, error: known });
     };
     request.onerror = () => resolve({ ok: false, error: "network" });
     request.send(body);

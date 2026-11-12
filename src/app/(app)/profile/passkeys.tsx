@@ -23,7 +23,7 @@ export function Passkeys({ passkeys, pending }: { passkeys: Passkey[]; pending: 
       const payload = await response.json().catch(() => ({}));
       setError(
         payload.error === "vault_locked"
-          ? "Unlock a hidden gallery on this device first, then approve."
+          ? "Unlock a hidden gallery on this device first, then try again."
           : messageFor(payload.error),
       );
       return;

@@ -2,10 +2,8 @@ import "server-only";
 import { formatDay } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Member } from "@/lib/types";
-import { adminClient } from "@/server/admin";
 
 const NORMAL_URL_SECONDS = 3600;
-const HIDDEN_URL_SECONDS = 60;
 
 /** A photo as the gallery screens use it. */
 export type PhotoView = {
@@ -63,14 +61,15 @@ export async function listPhotos(input: {
   if (rows.length === 0) return [];
 
   // Normal photos are signed as the user (the storage rule checks membership again).
-  // Hidden ones can only be signed by the server, and only reach this point when unlocked.
-  const signer = input.hidden ? adminClient() : supabase;
-  const bucket = input.hidden ? "vault" : "media";
-  const seconds = input.hidden ? HIDDEN_URL_SECONDS : NORMAL_URL_SECONDS;
-  const [thumbs, displays] = await Promise.all([
-    signer.storage.from(bucket).createSignedUrls(rows.map((r) => r.path_thumb), seconds),
-    signer.storage.from(bucket).createSignedUrls(rows.map((r) => r.path_display), seconds),
-  ]);
+  // Hidden photos get no links here at all: the browser asks for a 60-second link per photo
+  // when it is about to show it, and the server checks the unlock again each time.
+  const none = { data: [] as { path: string | null; signedUrl: string }[] };
+  const [thumbs, displays] = input.hidden
+    ? [none, none]
+    : await Promise.all([
+        supabase.storage.from("media").createSignedUrls(rows.map((r) => r.path_thumb), NORMAL_URL_SECONDS),
+        supabase.storage.from("media").createSignedUrls(rows.map((r) => r.path_display), NORMAL_URL_SECONDS),
+      ]);
   const urlOf = (list: typeof thumbs, path: string) => list.data?.find((d) => d.path === path)?.signedUrl ?? null;
   const name = (id: string | null) => input.members.find((m) => m.profile.id === id)?.profile.display_name ?? "A former member";
 

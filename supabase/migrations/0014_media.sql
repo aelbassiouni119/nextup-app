@@ -22,8 +22,14 @@ create table public.media_assets (
   height        int,
   size_bytes    int,
   caption       text check (char_length(caption) <= 280),
+  -- Set while the files are being moved or deleted, so two such operations never overlap.
+  move_lock_until timestamptz,
   created_at    timestamptz not null default now()
 );
+
+-- Whether this person has ever had a passkey. Once true, removing every passkey does not
+-- bring back the easier "first device" rule.
+alter table public.profiles add column vault_ever_enrolled boolean not null default false;
 
 create index media_assets_group_idx on public.media_assets (group_id, created_at desc);
 create index media_assets_event_idx on public.media_assets (event_id);
@@ -127,9 +133,15 @@ create policy "media_assets: members; hidden only while unlocked"
   on public.media_assets for select to authenticated
   using (public.is_member(group_id) and (not hidden or public.vault_unlocked(group_id)));
 
-create policy "media_reports: admins and the reporter"
+-- Admins see a report only while they can see the photo it is about: a report on a hidden
+-- photo must not tell a locked-out admin that the photo exists.
+create policy "media_reports: the reporter, and admins who can see the photo"
   on public.media_reports for select to authenticated
-  using (reporter_id = auth.uid() or public.has_role(group_id, 'owner', 'admin'));
+  using (
+    reporter_id = auth.uid()
+    or (public.has_role(group_id, 'owner', 'admin')
+        and exists (select 1 from public.media_assets m where m.id = asset_id))
+  );
 
 create policy "vault_credentials: own" on public.vault_credentials for select to authenticated
   using (user_id = auth.uid());
@@ -232,13 +244,52 @@ begin
   select m.user_id, v_asset.group_id, 'photo_reported',
          v_name || ' asked for a photo to be removed',
          'Open the group''s photos to review it.',
-         '/g/' || v_asset.group_id || '/memories/photos', 'report:' || v_report, public.app_now()
+         '/g/' || v_asset.group_id || '/group/reports', 'report:' || v_report, public.app_now()
     from public.group_members m
    where m.group_id = v_asset.group_id and m.role in ('owner', 'admin')
   on conflict (user_id, dedupe_key) do nothing;
 
   return v_report;
 end;
+$$;
+
+-- An owner or admin marks a removal request as dealt with (after deleting the photo or deciding to keep it).
+create function public.resolve_media_report(p_report uuid)
+returns void
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare
+  v_group uuid;
+begin
+  select group_id into v_group from public.media_reports where id = p_report;
+  if v_group is null or not public.has_role(v_group, 'owner', 'admin') then
+    raise exception using errcode = 'P0001', message = 'forbidden';
+  end if;
+  update public.media_reports set resolved_at = public.app_now() where id = p_report and resolved_at is null;
+end;
+$$;
+
+-- Claims a photo for a move or delete. False when another one is already running.
+create function public.claim_media_move(p_asset uuid)
+returns boolean
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+begin
+  update public.media_assets
+     set move_lock_until = now() + interval '2 minutes'
+   where id = p_asset and (move_lock_until is null or move_lock_until < now());
+  return found;
+end;
+$$;
+
+create function public.release_media_move(p_asset uuid)
+returns void
+language sql security definer
+set search_path = public, extensions
+as $$
+  update public.media_assets set move_lock_until = null where id = p_asset;
 $$;
 
 create function public.lock_vault(p_group uuid)
@@ -279,6 +330,12 @@ $$;
 
 revoke execute on function public.vault_unlocked(uuid) from public, anon;
 revoke execute on function public.visible_asset(uuid) from public, anon, authenticated;
+revoke execute on function public.claim_media_move(uuid) from public, anon, authenticated;
+revoke execute on function public.release_media_move(uuid) from public, anon, authenticated;
+grant execute on function public.claim_media_move(uuid) to service_role;
+grant execute on function public.release_media_move(uuid) to service_role;
+revoke execute on function public.resolve_media_report(uuid) from public, anon;
+grant execute on function public.resolve_media_report(uuid) to authenticated;
 revoke execute on function public.update_media(uuid, text, uuid) from public, anon;
 revoke execute on function public.report_media(uuid, text) from public, anon;
 revoke execute on function public.lock_vault(uuid) from public, anon;

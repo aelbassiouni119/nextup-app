@@ -49,7 +49,7 @@ test("photos: upload to an activity, see them in the timeline and gallery, hidde
 
   // A file that is not a photo is refused with a clear message and can be retried.
   await page.getByLabel("Choose photos to add").setInputFiles({ name: "fake.jpg", mimeType: "image/jpeg", buffer: Buffer.from("<html>nope</html>") });
-  await expect(page.getByText("Use a JPEG, PNG or WebP image.")).toBeVisible();
+  await expect(page.getByText("That file isn't a photo we can use.", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Open photo/ })).toHaveCount(2);
 
@@ -77,6 +77,18 @@ test("photos: upload to an activity, see them in the timeline and gallery, hidde
     multipart: { groupId: "00000000-0000-4000-8000-000000000000", file: { name: "x.jpg", mimeType: "image/jpeg", buffer: await jpeg("#000000") } },
   });
   expect(upload.status()).toBe(403);
+
+  // A 12 MB upload sent as-is (as a browser that cannot shrink it would) gets through.
+  const sharp = (await import("sharp")).default;
+  const noise = Buffer.alloc(2600 * 2000 * 3);
+  for (let i = 0; i < noise.length; i++) noise[i] = (i * 2654435761) % 256;
+  const big = await sharp(noise, { raw: { width: 2600, height: 2000, channels: 3 } }).png({ compressionLevel: 0 }).toBuffer();
+  expect(big.length).toBeGreaterThan(11 * 1024 * 1024);
+  const bigUpload = await page.request.post("/api/v1/media", {
+    multipart: { groupId, file: { name: "big.png", mimeType: "image/png", buffer: big } },
+    timeout: 60_000,
+  });
+  expect(bigUpload.status()).toBe(201);
 
   // Hidden gallery, never set up on this device: a padlock, and nothing about its contents.
   await page.goto(`${base}/hidden`);

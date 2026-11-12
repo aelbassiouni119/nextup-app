@@ -70,3 +70,19 @@ test("files that are not photos are refused, whatever they are called", async ()
 test("a file over 25 MB is refused", async () => {
   await expect(processPhoto(Buffer.alloc(PHOTO_MAX_BYTES + 1))).rejects.toThrow("file_too_large");
 });
+
+test("a HEIC file that claims enormous dimensions is refused before it is decoded", async () => {
+  const bytes = Buffer.from(readFileSync("tests/fixtures/sample.heic"));
+  const ispe = bytes.indexOf("ispe");
+  expect(ispe).toBeGreaterThan(0);
+  bytes.writeUInt32BE(30000, ispe + 8);
+  bytes.writeUInt32BE(30000, ispe + 12);
+  const started = Date.now();
+  await expect(processPhoto(bytes)).rejects.toThrow("unsupported_image");
+  expect(Date.now() - started).toBeLessThan(1000);
+});
+
+test("a photo with more than 50 million pixels is refused", async () => {
+  const huge = await sharp({ create: { width: 9000, height: 6000, channels: 3, background: "#000" } }).png({ compressionLevel: 9 }).toBuffer();
+  await expect(processPhoto(huge)).rejects.toThrow("unsupported_image");
+});

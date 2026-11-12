@@ -49,19 +49,20 @@ export default async function HiddenGalleryPage({ params }: PageProps<"/g/[group
         subtitle="Shared by the whole group. Each person unlocks it on their own device."
         backHref={back}
       />
-      <VaultSession groupId={group.id} />
-      {photos.length === 0 ? (
-        <EmptyState
-          icon={Images}
-          title="Nothing hidden yet"
-          body="Open a photo in the normal gallery and choose “Move to hidden”."
-        />
-      ) : (
-        <PhotoGallery photos={photos} events={events} />
-      )}
-      <p className="mt-6 px-1 text-sm text-muted-foreground">
-        Copies that were already downloaded or shared elsewhere can&apos;t be protected afterwards.
-      </p>
+      <VaultSession groupId={group.id}>
+        {photos.length === 0 ? (
+          <EmptyState
+            icon={Images}
+            title="Nothing hidden yet"
+            body="Open a photo in the normal gallery and choose “Move to hidden”."
+          />
+        ) : (
+          <PhotoGallery photos={photos} events={events} />
+        )}
+        <p className="mt-6 px-1 text-sm text-muted-foreground">
+          Copies that were already downloaded or shared elsewhere can&apos;t be protected afterwards.
+        </p>
+      </VaultSession>
     </>
   );
 }

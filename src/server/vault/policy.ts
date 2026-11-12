@@ -16,13 +16,21 @@ export type EnrolmentDecision = "allowed" | "needs_fresh_sign_in" | "needs_reque
 /**
  * May this person add a passkey on the device they are using right now?
  *
- * The first passkey only needs a recent sign-in. Every further device also needs a request
- * that was either approved from a device that already has a passkey, or has waited 24 hours.
- * That way someone who merely gets into the email account cannot open hidden galleries at once.
+ * The very first passkey of an account only needs a sign-in on this device in the last ten
+ * minutes. After that, every further device (also when all earlier passkeys were removed)
+ * needs a request that was approved from a device that can already unlock, or has waited
+ * 24 hours.
+ *
+ * What this does and does not protect against: someone who gets into the email account of a
+ * member who already set up a device has to wait 24 hours, during which the member is told.
+ * For a member who never set up any device, the email account alone is enough.
  */
 export function enrolmentDecision(input: {
   credentialCount: number;
-  lastSignInAt: Date | null;
+  /** True once the account has had a passkey, even if none is left. */
+  everEnrolled?: boolean;
+  /** When this device's sign-in session began. */
+  signedInAt: Date | null;
   enrolment: { status: string; availableAt: Date } | null;
   /** The database's time, which request waiting periods are measured in. */
   now: Date;
@@ -30,9 +38,9 @@ export function enrolmentDecision(input: {
   realNow?: Date;
 }): EnrolmentDecision {
   const clock = input.realNow ?? input.now;
-  const fresh = !!input.lastSignInAt && clock.getTime() - input.lastSignInAt.getTime() <= FRESH_SIGN_IN_MS;
+  const fresh = !!input.signedInAt && clock.getTime() - input.signedInAt.getTime() <= FRESH_SIGN_IN_MS;
 
-  if (input.credentialCount > 0) {
+  if (input.credentialCount > 0 || input.everEnrolled) {
     const request = input.enrolment;
     const open = request && (request.status === "pending" || request.status === "approved") ? request : null;
     if (!open) return "needs_request";

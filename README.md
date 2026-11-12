@@ -88,9 +88,16 @@ holding your unlocked phone cannot browse it.
   after 2 minutes idle, or when the app goes to the background.
 - While locked, nothing about the contents is shown or sent: no counts, thumbnails or captions.
   Hidden photos never appear in timeline covers or photo counts for people who have not unlocked.
-- **A second device** needs a request that you approve from a device that already works, or 24
-  hours of waiting; setting up a device also needs a sign-in from the last 10 minutes. Devices are
-  listed (and removable) in your profile.
+- **The first device** of an account is set up with one device check, within 10 minutes of
+  signing in on that device. **Every later device** (also after all earlier ones were removed)
+  needs a request that you approve from a device that already works, or 24 hours of waiting; you
+  are notified in the app about every request and every device added. Devices are listed in your
+  profile and can only be removed from a device that has just unlocked.
+- **What this cannot stop:** if someone gets into the email account of a member who never set up
+  any device, they can sign in and set up the first one. For members who have a device, they
+  would have to wait 24 hours, during which the member is told.
+- **Removal requests.** "Ask to remove" on a photo goes to the owner and admins, who see the
+  photo and the reason under Group → Photo removal requests and can delete it or keep it.
 - Limits worth knowing: copies already downloaded or shared elsewhere cannot be protected
   afterwards, and passkeys are tied to the site address, so they must be set up again if the app
   moves to a different domain.

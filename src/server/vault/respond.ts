@@ -11,6 +11,7 @@ const STATUS: Record<string, number> = {
   request_closed: 409,
   challenge_expired: 400,
   passkey_rejected: 400,
+  not_found: 404,
 };
 
 /** Turns an error thrown by the vault functions into a response with its error code. */

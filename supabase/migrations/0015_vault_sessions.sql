@@ -69,6 +69,19 @@ as $$
   select t.challenge, t.group_id from taken t where t.expires_at > public.app_now();
 $$;
 
+-- When a particular sign-in session began. "Signed in recently" is judged per device,
+-- not by the account's latest sign-in anywhere.
+create function public.auth_session_started(p_session text)
+returns timestamptz
+language sql stable security definer
+set search_path = public, extensions
+as $$
+  select created_at from auth.sessions where id::text = p_session;
+$$;
+
+revoke execute on function public.auth_session_started(text) from public, anon, authenticated;
+grant execute on function public.auth_session_started(text) to service_role;
+
 revoke execute on function public.open_vault_session(uuid, uuid, text) from public, anon, authenticated;
 revoke execute on function public.touch_vault_session(uuid, uuid, text) from public, anon, authenticated;
 revoke execute on function public.store_webauthn_challenge(uuid, text, text, uuid) from public, anon, authenticated;
