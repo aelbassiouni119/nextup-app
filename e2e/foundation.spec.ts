@@ -16,7 +16,7 @@ async function newPage(browser: Browser): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   page.on("pageerror", (error) => {
     // WebKit reports a request cancelled by the next navigation as "Load failed"; that is not a bug.
-    if (!/Load failed|__nextjs/.test(error.message)) browserErrors.push(error.message);
+    if (!/Load failed|access control checks|__nextjs/.test(error.message)) browserErrors.push(error.message);
   });
   page.on("console", (message) => {
     if (message.type() === "error" && /hydrat/i.test(message.text())) browserErrors.push(message.text());

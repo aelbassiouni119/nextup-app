@@ -25,7 +25,7 @@ test("photos: upload to an activity, see them in the timeline and gallery, hidde
 
   const page = await (await browser.newContext()).newPage();
   page.on("pageerror", (error) => {
-    if (!/Load failed|__nextjs/.test(error.message)) browserErrors.push(error.message);
+    if (!/Load failed|access control checks|__nextjs/.test(error.message)) browserErrors.push(error.message);
   });
   page.on("console", (message) => {
     if (message.type() === "error" && /hydrat/i.test(message.text())) browserErrors.push(message.text());

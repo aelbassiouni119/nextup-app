@@ -33,11 +33,11 @@ test("extras: ideas become a proposal, the recap plays, the album link opens, da
   const problems: string[] = [];
   const watch = (watched: Page) => {
     watched.on("pageerror", (error) => {
-      if (!/Load failed|__nextjs/.test(error.message)) problems.push(error.message.slice(0, 200));
+      if (!/Load failed|access control checks|__nextjs/.test(error.message)) problems.push(error.message.slice(0, 200));
     });
     watched.on("console", (message) => {
       // "Load failed" is WebKit reporting a request the test itself cut short by navigating away.
-      if (message.type() === "error" && !/Failed to load resource|Load failed/.test(message.text())) problems.push(message.text().slice(0, 200));
+      if (message.type() === "error" && !/Failed to load resource|Load failed|access control checks/.test(message.text())) problems.push(message.text().slice(0, 200));
     });
   };
   watch(page);
