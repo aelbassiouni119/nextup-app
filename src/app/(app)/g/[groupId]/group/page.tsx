@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, ChevronRight, Flag, Mail, RefreshCw, Settings, Users, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, ChevronRight, Flag, ListChecks, Mail, RefreshCw, Settings, Users, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
@@ -36,6 +36,7 @@ export default async function GroupPage({ params }: PageProps<"/g/[groupId]/grou
       <ul className="mb-4 divide-y overflow-hidden rounded-card bg-card">
         <Row href={`${base}/members`} icon={Users} label="Members" detail={String(members.length)} />
         <Row href={`${base}/stats`} icon={ChartNoAxesColumn} label="Stats" />
+        <Row href={`${base}/attendance`} icon={ListChecks} label="My attendance" />
         <Row href={`/g/${group.id}/rotation`} icon={RefreshCw} label="Rotation" />
         {canManage(role) && <Row href={`${base}/invites`} icon={Mail} label="Invitations" />}
         {canManage(role) && <Row href={`${base}/reports`} icon={Flag} label="Photo removal requests" />}
