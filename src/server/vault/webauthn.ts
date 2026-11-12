@@ -79,6 +79,7 @@ export async function enrolmentState(caller: Caller) {
     lastSignInAt: caller.lastSignInAt,
     enrolment,
     now,
+    realNow: new Date(),
   });
   return { decision, credentialCount: credentials.length, enrolment };
 }

@@ -1,4 +1,4 @@
-**Standing:** Phase 1 merged into `main`. Phase 2 (core weekly loop) finished and reviewed on branch `phase-2-core-loop` (not merged). Phases 3-5 not started.
+**Standing:** Phases 1-2 merged into `main`. Phase 3 (photos, memory timeline, passkey hidden gallery) built on branch `phase-3-memories`; all checks green; independent review in progress.
 
 **Done recently:**
 - Whole weekly loop + review fixes (swap/deadline loopholes, late rounds, job isolation, reaching last week's vote)

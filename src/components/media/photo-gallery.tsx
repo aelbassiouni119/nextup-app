@@ -122,80 +122,8 @@ export function PhotoGallery({ photos, events }: Props) {
 
   if (photos.length === 0) return null;
 
-  return (
-    <>
-      <ul className="grid grid-cols-3 gap-1 overflow-hidden rounded-card sm:grid-cols-4">
-        {photos.map((photo, i) => (
-          <li key={photo.id} className="aspect-square bg-muted">
-            <button
-              type="button"
-              onClick={() => {
-                setIndex(i);
-                void refreshHidden(photo);
-              }}
-              className="block size-full outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
-              aria-label={`Open photo${photo.caption ? `: ${photo.caption}` : ""}, added by ${photo.uploaderName}`}
-            >
-              {photo.thumbUrl && (
-                // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived link; must not be cached by the image optimizer
-                <img src={photo.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />
-              )}
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <Lightbox
-        open={index !== null}
-        index={index ?? 0}
-        close={() => {
-          setIndex(null);
-          closeSheet();
-        }}
-        slides={photos.map((photo) => ({
-          src: fresh[photo.id] ?? photo.displayUrl ?? photo.thumbUrl ?? "",
-          alt: photo.caption ?? "",
-          width: photo.width,
-          height: photo.height,
-        }))}
-        plugins={[Zoom]}
-        zoom={{ maxZoomPixelRatio: 3 }}
-        controller={{ closeOnPullDown: true }}
-        on={{
-          view: ({ index: shown }) => {
-            setIndex(shown);
-            void refreshHidden(photos[shown]);
-          },
-        }}
-        toolbar={{
-          buttons: [
-            <button key="download" type="button" className="yarl__button" aria-label="Download" onClick={download}>
-              <Download className="size-6" aria-hidden />
-            </button>,
-            <button key="more" type="button" className="yarl__button" aria-label="More actions" onClick={() => setSheet("menu")}>
-              <Ellipsis className="size-6" aria-hidden />
-            </button>,
-            "close",
-          ],
-        }}
-        render={{
-          slideFooter: ({ slide }) => {
-            const photo = photos.find((p) => (fresh[p.id] ?? p.displayUrl ?? p.thumbUrl) === slide.src);
-            if (!photo) return null;
-            return (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-5 pt-10 pb-[calc(env(safe-area-inset-bottom)+1rem)] text-white">
-                {photo.caption && <p className="text-[16px]">{photo.caption}</p>}
-                <p className="text-sm opacity-80">
-                  {photo.uploaderName} · {photo.uploadedOn}
-                </p>
-              </div>
-            );
-          },
-        }}
-      />
-
-      {current && sheet && (
-        <div className="fixed inset-0 z-[10000] flex items-end bg-black/50" role="dialog" aria-modal="true" aria-label="Photo actions" onClick={closeSheet}>
+  const actionSheet = current && (
+<div className="fixed inset-0 z-[10000] flex items-end bg-black/50" role="dialog" aria-modal="true" aria-label="Photo actions" onClick={closeSheet}>
           <div
             className="w-full rounded-t-[24px] bg-popover p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] text-popover-foreground"
             onClick={(e) => e.stopPropagation()}
@@ -280,7 +208,82 @@ export function PhotoGallery({ photos, events }: Props) {
             <Button variant="ghost" size="lg" className="mt-2 h-12 w-full text-base" onClick={closeSheet}>Cancel</Button>
           </div>
         </div>
-      )}
+  );
+
+  return (
+    <>
+      <ul className="grid grid-cols-3 gap-1 overflow-hidden rounded-card sm:grid-cols-4">
+        {photos.map((photo, i) => (
+          <li key={photo.id} className="aspect-square bg-muted">
+            <button
+              type="button"
+              onClick={() => {
+                setIndex(i);
+                void refreshHidden(photo);
+              }}
+              className="block size-full outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
+              aria-label={`Open photo${photo.caption ? `: ${photo.caption}` : ""}, added by ${photo.uploaderName}`}
+            >
+              {photo.thumbUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived link; must not be cached by the image optimizer
+                <img src={photo.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <Lightbox
+        open={index !== null}
+        index={index ?? 0}
+        close={() => {
+          setIndex(null);
+          closeSheet();
+        }}
+        slides={photos.map((photo) => ({
+          src: fresh[photo.id] ?? photo.displayUrl ?? photo.thumbUrl ?? "",
+          alt: photo.caption ?? "",
+          width: photo.width,
+          height: photo.height,
+        }))}
+        plugins={[Zoom]}
+        zoom={{ maxZoomPixelRatio: 3 }}
+        controller={{ closeOnPullDown: true }}
+        on={{
+          view: ({ index: shown }) => {
+            setIndex(shown);
+            void refreshHidden(photos[shown]);
+          },
+        }}
+        toolbar={{
+          buttons: [
+            <button key="download" type="button" className="yarl__button" aria-label="Download" onClick={download}>
+              <Download className="size-6" aria-hidden />
+            </button>,
+            <button key="more" type="button" className="yarl__button" aria-label="More actions" onClick={() => setSheet("menu")}>
+              <Ellipsis className="size-6" aria-hidden />
+            </button>,
+            "close",
+          ],
+        }}
+        render={{
+          // The action sheet is drawn inside the viewer: the viewer blocks everything outside itself.
+          controls: () => (current && sheet ? actionSheet : null),
+          slideFooter: ({ slide }) => {
+            const photo = photos.find((p) => (fresh[p.id] ?? p.displayUrl ?? p.thumbUrl) === slide.src);
+            if (!photo) return null;
+            return (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-5 pt-10 pb-[calc(env(safe-area-inset-bottom)+1rem)] text-white">
+                {photo.caption && <p className="text-[16px]">{photo.caption}</p>}
+                <p className="text-sm opacity-80">
+                  {photo.uploaderName} · {photo.uploadedOn}
+                </p>
+              </div>
+            );
+          },
+        }}
+      />
+
     </>
   );
 }

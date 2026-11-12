@@ -41,3 +41,9 @@ test("the relying party comes from the app's address", () => {
   expect(relyingParty("http://localhost:3210")).toEqual({ id: "localhost", origin: "http://localhost:3210", name: "Next Up" });
   expect(relyingParty("https://nextup.example.com/")).toEqual({ id: "nextup.example.com", origin: "https://nextup.example.com", name: "Next Up" });
 });
+
+test("the sign-in is judged by real time even when the database clock has been moved", () => {
+  const realNow = new Date("2026-11-12T10:00:00Z");
+  const signedIn = new Date("2026-11-12T09:55:00Z");
+  expect(enrolmentDecision({ credentialCount: 0, lastSignInAt: signedIn, enrolment: null, now, realNow })).toBe("allowed");
+});

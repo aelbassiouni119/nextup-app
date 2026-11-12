@@ -24,9 +24,13 @@ export function enrolmentDecision(input: {
   credentialCount: number;
   lastSignInAt: Date | null;
   enrolment: { status: string; availableAt: Date } | null;
+  /** The database's time, which request waiting periods are measured in. */
   now: Date;
+  /** The real time, which the sign-in is measured in. Defaults to `now`. */
+  realNow?: Date;
 }): EnrolmentDecision {
-  const fresh = !!input.lastSignInAt && input.now.getTime() - input.lastSignInAt.getTime() <= FRESH_SIGN_IN_MS;
+  const clock = input.realNow ?? input.now;
+  const fresh = !!input.lastSignInAt && clock.getTime() - input.lastSignInAt.getTime() <= FRESH_SIGN_IN_MS;
 
   if (input.credentialCount > 0) {
     const request = input.enrolment;

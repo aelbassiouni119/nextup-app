@@ -3,10 +3,9 @@
 A private app for friend groups. Every week one member is picked to plan an activity, the group
 votes on it, and once it is approved everyone is expected to show up.
 
-**Status: Phases 1 and 2 of 5 are built.** Groups, invitations and the whole weekly loop work:
-rotation, proposals, voting, mandatory attendance with voted absences, suspensions, stats, calendar
-and in-app notifications. Photos, QR check-in, push notifications, the ideas bank and the yearly
-recap are later phases (see [What's next](#whats-next)).
+**Status: Phases 1 to 3 of 5 are built.** Groups, invitations, the whole weekly loop, and photos
+with a memory timeline and a passkey-protected hidden gallery work. QR check-in, push
+notifications, the ideas bank and the yearly recap are later phases (see [What's next](#whats-next)).
 
 - Design: [`docs/superpowers/specs/2026-11-11-next-up-design.md`](docs/superpowers/specs/2026-11-11-next-up-design.md)
 - Original brief: [`docs/superpowers/specs/master-prompt.md`](docs/superpowers/specs/master-prompt.md)
@@ -59,6 +58,42 @@ Around that:
 - **Skipping a week** (holidays) and all timings are in Group → Settings.
 - **Calendar** with month and list views; any event downloads as an `.ics` file.
 - **Notifications** inside the app, with an unread count on the bell.
+
+## Photos and memories
+
+- **Uploading.** Any member adds photos to an activity or to the group in general: several at
+  once, from the photo library or the camera, with progress per file and a retry button. JPEG,
+  PNG, WebP and iPhone HEIC are accepted (up to 25 MB each). The server re-encodes every photo,
+  which removes location and camera data, and stores a full-size copy, a screen-size copy and a
+  thumbnail. Large photos are scaled down in the browser first.
+- **Gallery and viewer.** A grid that opens full screen with swipe and pinch zoom. From there:
+  download, edit the caption, attach to an activity, ask for removal, delete (your own photos;
+  owner and admins any).
+- **Memory timeline.** Every finished activity with a cover photo, who came and how many photos;
+  filter by year, search by name or place.
+- **Storage is private.** Files are in private buckets and reached only through links that expire
+  (1 hour for normal photos). Someone outside the group cannot get a link.
+
+### The hidden gallery
+
+Each group has a second, shared gallery that needs a fresh device check to open, so that someone
+holding your unlocked phone cannot browse it.
+
+- Any member can move a photo there ("Move to hidden") or back. Moving changes where the file is
+  stored, so links handed out before stop working.
+- **Unlocking** uses a passkey on the device. On an iPhone that normally means Face ID, but the
+  phone may fall back to its passcode: the app cannot force face recognition alone.
+- The server verifies every unlock. An unlock lasts 5 minutes, extends while you browse (30 minutes
+  at most), and applies only to the device that did it. The gallery also locks when you tap Lock,
+  after 2 minutes idle, or when the app goes to the background.
+- While locked, nothing about the contents is shown or sent: no counts, thumbnails or captions.
+  Hidden photos never appear in timeline covers or photo counts for people who have not unlocked.
+- **A second device** needs a request that you approve from a device that already works, or 24
+  hours of waiting; setting up a device also needs a sign-in from the last 10 minutes. Devices are
+  listed (and removable) in your profile.
+- Limits worth knowing: copies already downloaded or shared elsewhere cannot be protected
+  afterwards, and passkeys are tied to the site address, so they must be set up again if the app
+  moves to a different domain.
 
 ### How it keeps running
 
@@ -171,6 +206,10 @@ The app has only been run locally. To put it online you will need:
 - Sign-in links open in Safari, not in the installed Home Screen app. That is why the email also
   carries a code you can type into the app.
 - Dark mode follows the device setting; there is no in-app switch.
+- Uploads pass through the app server. On hosts with a small request limit (Vercel: about 4.5 MB)
+  photos the browser cannot shrink itself, such as HEIC outside Safari, may be refused.
+- The simulated-passkey browser test runs in Chromium; on a real iPhone the passkey flow has not
+  been tried yet.
 - Attendance is marked by hand by the organizer for now. QR check-in comes in Phase 4.
 - Notifications are in-app only for now; push to the phone comes in Phase 4.
 - Loop setting changes apply from the next week; deadlines already running keep their time.
@@ -193,6 +232,5 @@ The app has only been run locally. To put it online you will need:
 
 | Phase | Contents |
 | --- | --- |
-| 3. Memories | Photo uploads, galleries, timeline, passkey-protected hidden gallery |
 | 4. Check-in and push | Rotating QR check-in, manual backup, push notifications, iPhone install guide |
 | 5. Extras | Ideas bank, yearly recap, Apple Shared Album link, account export and deletion, native iOS feasibility notes |
