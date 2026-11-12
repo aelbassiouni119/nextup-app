@@ -35,6 +35,7 @@ export type Proposal = {
   cost_per_person: number | null;
   currency: string | null;
   notes: string | null;
+  category: string | null;
   ballot_id: string | null;
 };
 
@@ -74,6 +75,7 @@ export type EventRow = {
   cost_per_person: number | null;
   currency: string | null;
   notes: string | null;
+  category: string | null;
   status: EventStatus;
 };
 

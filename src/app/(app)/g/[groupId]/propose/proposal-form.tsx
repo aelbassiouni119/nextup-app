@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { controlClass, Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
+import { CATEGORIES } from "@/lib/categories";
 import { messageFor } from "@/lib/errors";
 import { zonedTimeToUtc } from "@/lib/format";
 import { createClient } from "@/lib/supabase/browser";
@@ -21,6 +22,7 @@ type Values = {
   cost: string;
   currency: string;
   notes: string;
+  category: string;
 };
 
 type Props = { groupId: string; roundId: string; timezone: string; initial: Values };
@@ -73,6 +75,7 @@ export function ProposalForm({ groupId, roundId, timezone, initial }: Props) {
       cost_per_person: values.cost === "" ? null : Number(values.cost),
       currency: values.currency,
       notes: values.notes,
+      category: values.category,
     };
   }
 
@@ -140,6 +143,17 @@ export function ProposalForm({ groupId, roundId, timezone, initial }: Props) {
           onChange={(e) => set("description", e.target.value)}
           maxLength={2000}
         />
+      </Field>
+
+      <Field id="category" label="Kind (optional)">
+        <select id="category" className={controlClass} value={values.category} onChange={(e) => set("category", e.target.value)}>
+          <option value="">Not set</option>
+          {CATEGORIES.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
       </Field>
 
       <Field id="date" label="Date" error={errors.date} hint="Can be any day, also after this week.">

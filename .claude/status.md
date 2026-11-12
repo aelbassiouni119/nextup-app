@@ -1,15 +1,15 @@
-**Standing:** Phases 1-2 merged into `main`. Phase 3 (photos, memory timeline, passkey hidden gallery) built on branch `phase-3-memories`; all checks green; independent review in progress.
+**Standing:** All five phases built and reviewed; runs locally only (nothing deployed, nothing tried on a real iPhone).
 
 **Done recently:**
-- Whole weekly loop + review fixes (swap/deadline loopholes, late rounds, job isolation, reaching last week's vote)
-- 269 unit/db tests + 2 browser scenarios, lint, typecheck, build all pass
-- Dev server now on port 3210; browser tests on 3211; local sign-in code filled in automatically
+- Phase 4 (QR check-in, push) and Phase 5 (ideas, yearly recap, Apple album link, data export, account deletion) built; both independently reviewed, findings fixed
+- 424 unit/database tests, 8 browser scenarios; lint, typecheck, build green
+- Docs: README (all phases), docs/account-deletion-policy.md, docs/native-ios-roadmap.md
 
 **Next:**
-- Merge `phase-2-core-loop` into `main` once the owner agrees
-- Phase 3 plan: photos, galleries, timeline, passkey vault
-- Deferred minors: docs/superpowers/plans/2026-11-12-phase-2-ledger.md
+- Try on a real iPhone: passkeys, push, camera QR, share sheet, Home Screen install
+- Hosted Supabase + Vercel (README "Deploying"); choose the final domain before anyone sets up passkeys
+- Deferred minors: docs/superpowers/plans/2026-11-12-phase-{2,3,4,5}-ledger.md
 
 **Blocked / needs the user:**
-- Merge decision
-- Never touch ~/next-up; never kill by port
+- Decide: should an account's first passkey also need a 24-hour wait? (today: no)
+- Never touch ~/next-up; never kill by port (dev 3210, tests 3211)

@@ -3,9 +3,11 @@
 A private app for friend groups. Every week one member is picked to plan an activity, the group
 votes on it, and once it is approved everyone is expected to show up.
 
-**Status: Phases 1 to 3 of 5 are built.** Groups, invitations, the whole weekly loop, and photos
-with a memory timeline and a passkey-protected hidden gallery work. QR check-in, push
-notifications, the ideas bank and the yearly recap are later phases (see [What's next](#whats-next)).
+**Status: all five phases are built and run locally. Nothing is deployed yet**, and nothing has
+been tried on a real iPhone (see [Known limits](#known-limits)). Groups, invitations, the whole
+weekly loop, photos with a memory timeline and a passkey-protected hidden gallery, QR check-in,
+push notifications, the ideas bank, the yearly recap, the Apple album link, and data export and
+account deletion work.
 
 - Design: [`docs/superpowers/specs/2026-11-11-next-up-design.md`](docs/superpowers/specs/2026-11-11-next-up-design.md)
 - Original brief: [`docs/superpowers/specs/master-prompt.md`](docs/superpowers/specs/master-prompt.md)
@@ -102,6 +104,49 @@ holding your unlocked phone cannot browse it.
   afterwards, and passkeys are tied to the site address, so they must be set up again if the app
   moves to a different domain.
 
+## Check-in
+
+On the day, from an hour before the start, the organizer opens **Start check-in**. Their screen
+shows a QR code with six digits under it; the code changes every few seconds and works once.
+
+- Members open the event on their own phone and tap **Scan code** (uses the camera), or type
+  the six digits. Scanning with the phone's Camera app works too: it opens a page with one
+  "Check in" button.
+- Both phones confirm: the member sees "You're checked in", and the organizer's list shows them
+  within a few seconds.
+- A member can only check in themself, only if they are on the event's list, and only while
+  check-in is open. Someone excused is told so and stays excused.
+- The organizer can still mark people by hand (for a phone that won't scan).
+- When the event is closed after a check-in, everyone who did not check in counts as missed.
+- "My attendance" (Group tab) shows your own record.
+
+What it is not: a tap between phones, and not proof of being in the room. A web app cannot use
+NFC between iPhones. A rotating code makes checking in from elsewhere awkward (someone would
+have to relay a fresh code every few seconds); it cannot rule it out.
+
+## Push notifications
+
+Everything in the in-app notification list can also arrive as a push notification.
+
+- **Turning it on:** Profile → Notification settings → "Turn on notifications on this device".
+  The phone asks for permission once, after that tap.
+- **iPhone:** push only works when Next Up was added to the Home Screen from Safari (iOS 16.4 or
+  later). The settings screen shows the four steps when it detects an iPhone that is not installed.
+- **Settings:** switch push off entirely, mute groups of notifications (votes and proposals,
+  reminders, rotation changes), and set quiet hours in your timezone. During quiet hours nothing
+  is pushed; it arrives when they end, unless it is by then more than 12 hours old.
+- Security notices (a new device for the hidden gallery, a photo removal request to an admin)
+  cannot be muted.
+- Nothing is pushed for photo uploads, and a push never contains anything from the hidden gallery.
+- **Local setup:** `npm run push:setup` creates the keys and tells the local database where to
+  trigger delivery; restart `npm run dev` afterwards. Running the tests clears that setting, so
+  run it again after `npm test`.
+
+How delivery works: every minute the database checks whether anything is waiting and, if so,
+calls the app's delivery endpoint (protected by a shared secret). The endpoint sends each
+notification to the person's devices once, removes devices the push service reports as gone, and
+retries passing failures up to three times.
+
 ### How it keeps running
 
 A job inside the database (`pg_cron`, every 5 minutes) calls `run_due_jobs()`: it closes votes,
@@ -121,6 +166,27 @@ psql "$DATABASE_URL" -c "delete from app_clock;"
 ```
 
 In production the offset stays at zero.
+
+## Ideas, recap, album link, your data
+
+- **Ideas bank.** Anyone saves activity ideas (what, where, link, cost, kind) and marks
+  favourites. Saving an idea tells nobody and starts no vote. This week's organizer can tap
+  **Use for this week** to start their proposal from an idea.
+- **Yearly recap.** For every year with at least one finished activity: a deck of slides with
+  the real numbers (activities, organizers, busiest month, attendance, kinds, photos) and
+  positive awards only (Adventure Planner, Always There, Photographer, Idea Machine; ties share).
+  It never shows or counts a hidden photo. In January the group is told once that last year's
+  recap is ready. The last slide shares a summary card (numbers and awards, no photos).
+- **Apple Shared Album.** Admins can store the link to the group's album; everyone gets an
+  **Open Apple Shared Album** button. It is only a link: Apple offers no way for an app like this
+  to read or sync a Shared Album. Normal photos have a **Share** button that opens the phone's
+  share sheet (from there: "Add to Shared Album"). Hidden photos have no Share button.
+- **Your data.** Profile → **Download my data** (one JSON file with what you wrote or what is
+  about you alone) and **Delete account** (type your email to confirm). What deletion removes and
+  what stays is in [docs/account-deletion-policy.md](docs/account-deletion-policy.md).
+- **Native iPhone app.** Not built. [docs/native-ios-roadmap.md](docs/native-ios-roadmap.md)
+  records what one could add (proximity check-in, push without installing) and what Apple's
+  frameworks allow.
 
 ## Run it locally
 
@@ -160,7 +226,9 @@ npm run lint
 The database tests create real users and call the real database functions: group isolation,
 invitations, roles, and the whole weekly loop (majority rule, rotation fairness, daylight-saving
 weeks, deadlines, suspensions, volunteers, absences, attendance, the job runner). The browser tests
-walk two full scenarios, including ten friends through a complete week. Running the tests pauses
+cover seven scenarios (sign-in and groups, ten friends through a complete week, photos, the
+hidden gallery with a simulated passkey, check-in, push settings, and the extras: ideas, recap in
+dark mode, album link, data export, account deletion) and fail on any browser error. Running the tests pauses
 the 5-minute job; `npm run db:reset` (or the end of `npm test`) switches it back on. Both test
 commands refuse to run against anything but local Supabase.
 
@@ -208,7 +276,25 @@ The app has only been run locally. To put it online you will need:
 3. A Vercel project with the variables above (your own domain for `NEXT_PUBLIC_APP_URL`, your own
    address for `BOOTSTRAP_EMAIL`).
 
+4. Push: generate keys, set the four push variables, and insert the delivery URL and secret into
+   the `job_config` table (`scripts/push-setup.ts` shows the two rows).
+5. Check that `pg_cron` and `pg_net` are enabled in the Supabase project (the migrations expect
+   them), and that the storage host allows the app's domain to fetch files (used by photo Share).
+6. Passkeys are bound to the domain: choose the final domain before members set up the hidden
+   gallery, because passkeys made on one domain do not work on another.
+
 ## Known limits
+
+- Nothing has been deployed or tried on a real iPhone yet. Untested on real devices: passkeys,
+  push delivery, camera QR scanning, the share sheet (photo and recap card), Home Screen install.
+- The first passkey of an account can be added right after signing in by email. Whoever controls
+  the mailbox of a member who never set up the hidden gallery can therefore open it. Later
+  devices need an already-trusted device or a 24-hour wait.
+- The recap is computed live: deleting an account removes that person's attendance from past
+  years' numbers.
+- Sharing a photo fetches the full-size copy first; on a slow connection the share sheet takes a
+  moment to appear, and iOS may then refuse it because the tap is too long ago (the photo is
+  downloaded instead).
 
 - Sign-in links open in Safari, not in the installed Home Screen app. That is why the email also
   carries a code you can type into the app.
@@ -217,8 +303,12 @@ The app has only been run locally. To put it online you will need:
   photos the browser cannot shrink itself, such as HEIC outside Safari, may be refused.
 - The simulated-passkey browser test runs in Chromium; on a real iPhone the passkey flow has not
   been tried yet.
-- Attendance is marked by hand by the organizer for now. QR check-in comes in Phase 4.
-- Notifications are in-app only for now; push to the phone comes in Phase 4.
+- Push delivery to a real phone has not been tried yet: the automated tests cover the delivery
+  logic with a stand-in for the push service, and the settings screen in a headless browser
+  (which always reports notifications as blocked). Camera scanning of the QR code is likewise
+  untested on a real phone; typing the six digits is tested end to end.
+- For push on a deployment: set the four push variables, and insert the delivery URL and secret
+  into the `job_config` table (see `scripts/push-setup.ts` for the two rows).
 - Loop setting changes apply from the next week; deadlines already running keep their time.
 - Sign-in code requests are limited to 5 per email address and 20 per network address in 15
   minutes, and one invitation link can start at most 60 new accounts a day. The network address
@@ -234,10 +324,3 @@ The app has only been run locally. To put it online you will need:
 - Opening an old, used invitation link shows "already used" even to someone who is in the group.
 - If a person's email address is changed in Supabase directly, their profile keeps the old one.
   The app offers no way to change email yet.
-
-## What's next
-
-| Phase | Contents |
-| --- | --- |
-| 4. Check-in and push | Rotating QR check-in, manual backup, push notifications, iPhone install guide |
-| 5. Extras | Ideas bank, yearly recap, Apple Shared Album link, account export and deletion, native iOS feasibility notes |

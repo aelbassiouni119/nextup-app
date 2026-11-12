@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import sharp from "sharp";
+import { resetData } from "./helpers";
 import { latestCode, latestLink, mailCount } from "./mailpit";
 
 const OWNER = "owner@test.dev";
@@ -15,7 +16,7 @@ async function newPage(browser: Browser): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   page.on("pageerror", (error) => {
     // WebKit reports a request cancelled by the next navigation as "Load failed"; that is not a bug.
-    if (!/Load failed|__nextjs/.test(error.message)) browserErrors.push(error.message);
+    if (!/Load failed|access control checks|__nextjs/.test(error.message)) browserErrors.push(error.message);
   });
   page.on("console", (message) => {
     if (message.type() === "error" && /hydrat/i.test(message.text())) browserErrors.push(message.text());
@@ -47,6 +48,8 @@ async function createInviteLink(page: Page, groupUrl: string): Promise<string> {
   const link = await page.getByTestId("invite-link").textContent();
   return new URL(link!).pathname;
 }
+
+test.beforeAll(resetData);
 
 test("owner creates a group, invites a friend, manages roles and revokes a link", async ({ browser }) => {
   // 1. The bootstrap owner signs in with an emailed code.

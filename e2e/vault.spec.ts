@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { addMember, admin, createActor, jpeg, signInWithCode } from "./helpers";
+import { addMember, admin, createActor, jpeg, resetData, signInWithCode } from "./helpers";
 
 /**
  * The hidden gallery, driven with a simulated authenticator (the test stand-in for Face ID).
  * `isUserVerified` plays the role of "the face matched".
  */
+test.beforeAll(resetData);
+
 test("hidden gallery: set up a passkey, unlock, hide a photo, lock, and fail without verification", async ({ page, context }) => {
   test.setTimeout(120_000);
   const cdp = await context.newCDPSession(page);
@@ -22,6 +24,7 @@ test("hidden gallery: set up a passkey, unlock, hide a photo, lock, and fail wit
 
   // One photo in the normal gallery.
   await page.goto(`${base}/photos`);
+  await page.waitForLoadState("networkidle"); // the upload control only reacts once the page is active
   await page.getByLabel("Choose photos to add").setInputFiles({ name: "one.jpg", mimeType: "image/jpeg", buffer: await jpeg("#264653") });
   await expect(page.getByText("Added")).toBeVisible({ timeout: 30_000 });
   const { data: before } = await admin.from("media_assets").select("id, path_thumb").eq("group_id", groupId).single();

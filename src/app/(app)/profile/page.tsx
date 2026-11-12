@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { formatDay, formatWhen } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { getMe, getMyGroups } from "@/server/data/group";
+import { AccountControls } from "./account-controls";
 import { Passkeys } from "./passkeys";
 import { ProfileForm } from "./profile-form";
 import { SignOutButton } from "./sign-out-button";
@@ -70,7 +71,17 @@ export default async function ProfilePage() {
         </Link>
       </section>
 
+      <Link
+        href="/profile/notifications"
+        className="mt-10 flex min-h-14 items-center justify-between rounded-card bg-card px-5 py-3 text-[16px] font-medium active:bg-muted"
+      >
+        Notification settings
+        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+      </Link>
+
       <Passkeys passkeys={passkeys} pending={pendingDevice} />
+
+      <AccountControls email={me.email} />
 
       <div className="mt-8">
         <SignOutButton />

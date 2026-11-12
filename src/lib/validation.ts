@@ -8,12 +8,20 @@ export const requestCodeSchema = z.object({
   next: z.string().max(500).optional(),
 });
 
-const timezones = new Set(Intl.supportedValuesOf("timeZone"));
+/** Whether this runtime can work with the timezone (names differ slightly between runtimes). */
+function isTimezone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return value.includes("/") || value === "UTC";
+  } catch {
+    return false;
+  }
+}
 
 export const groupSchema = z.object({
   name: z.string().trim().min(1, "Give the group a name.").max(60, "Keep it under 60 characters."),
   description: z.string().trim().max(280, "Keep it under 280 characters."),
-  timezone: z.string().refine((value) => timezones.has(value), "Pick a timezone from the list."),
+  timezone: z.string().refine(isTimezone, "Pick a timezone from the list."),
   currency: z.string().regex(/^[A-Z]{3}$/, "Use a 3-letter code like CHF or EUR."),
 });
 

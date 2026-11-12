@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Ellipsis } from "lucide-react";
+import { Download, Ellipsis, Share } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Lightbox from "yet-another-react-lightbox";
@@ -70,6 +70,7 @@ export function PhotoGallery({ photos, events }: Props) {
   const [eventId, setEventId] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const shareFile = useRef<{ id: string; file: File } | null>(null);
   // Fresh links for hidden photos, fetched as they are viewed.
   const [fresh, setFresh] = useState<Record<string, string>>({});
 
@@ -119,6 +120,38 @@ export function PhotoGallery({ photos, events }: Props) {
       // Most likely the gallery locked itself meanwhile.
       setIndex(null);
       router.refresh();
+    }
+  }
+
+  /**
+   * Hands the photo to the phone's share sheet (from there: Messages, AirDrop, "Add to Shared
+   * Album", …). Only for normal photos: nothing hidden is ever offered for sharing.
+   *
+   * Phones only open the share sheet shortly after a tap. Fetching a large photo can take
+   * longer than that, so the fetched file is kept: if the phone refuses, the person is asked
+   * to tap Share once more, and that second tap shares at once.
+   */
+  async function sharePhoto() {
+    if (!current || current.hidden) return;
+    setError(null);
+    try {
+      let ready = shareFile.current?.id === current.id ? shareFile.current.file : null;
+      if (!ready) {
+        const response = await fetch(`/api/v1/media/${current.id}/download`);
+        if (!response.ok) throw new Error("download failed");
+        const blob = await response.blob();
+        ready = new File([blob], "next-up-photo.jpg", { type: blob.type || "image/jpeg" });
+        shareFile.current = { id: current.id, file: ready };
+      }
+      if (navigator.canShare?.({ files: [ready] })) {
+        await navigator.share({ files: [ready] });
+      } else {
+        await download(); // no share sheet for files here: saving is the next best thing
+      }
+    } catch (problem) {
+      const name = problem instanceof Error ? problem.name : "";
+      if (name === "AbortError") return; // the share sheet was closed
+      setError(name === "NotAllowedError" ? "The photo is ready. Tap Share once more." : "Couldn't share the photo.");
     }
   }
 
@@ -304,6 +337,13 @@ export function PhotoGallery({ photos, events }: Props) {
             <button key="download" type="button" className="yarl__button" aria-label="Download" onClick={download}>
               <Download className="size-6" aria-hidden />
             </button>,
+            ...(current && !current.hidden
+              ? [
+                  <button key="share" type="button" className="yarl__button" aria-label="Share" onClick={sharePhoto}>
+                    <Share className="size-6" aria-hidden />
+                  </button>,
+                ]
+              : []),
             <button key="more" type="button" className="yarl__button" aria-label="More actions" onClick={() => setSheet("menu")}>
               <Ellipsis className="size-6" aria-hidden />
             </button>,

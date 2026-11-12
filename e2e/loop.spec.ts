@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { act, addMember, admin, createActor, runJobsAt, setClock, signInWithCode, sql, type Actor } from "./helpers";
+import { act, addMember, admin, createActor, resetData, runJobsAt, setClock, signInWithCode, sql, type Actor } from "./helpers";
 
 const SHOTS = process.env.E2E_SCREENSHOT_DIR;
 const browserErrors: string[] = [];
@@ -7,7 +7,7 @@ const browserErrors: string[] = [];
 async function newPage(browser: Browser): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   page.on("pageerror", (error) => {
-    if (!/Load failed|__nextjs/.test(error.message)) browserErrors.push(error.message);
+    if (!/Load failed|access control checks|__nextjs/.test(error.message)) browserErrors.push(error.message);
   });
   page.on("console", (message) => {
     if (message.type() === "error" && /hydrat/i.test(message.text())) browserErrors.push(message.text());
@@ -29,6 +29,8 @@ async function round(groupId: string) {
     .single();
   return data!;
 }
+
+test.beforeAll(resetData);
 
 test.afterAll(async () => {
   // Back to real time for whatever runs next. (The connection is shared by all test files

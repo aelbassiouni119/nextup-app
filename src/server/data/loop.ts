@@ -4,9 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import type { BallotKind, BallotView, EventRow, Proposal, Round } from "@/lib/loop-types";
 
 const PROPOSAL_COLUMNS =
-  "id, round_id, author_id, attempt, status, title, description, starts_at, ends_at, location, map_url, event_url, cost_per_person, currency, notes, ballot_id";
+  "id, round_id, author_id, attempt, status, title, description, starts_at, ends_at, location, map_url, event_url, cost_per_person, currency, notes, category, ballot_id";
 const EVENT_COLUMNS =
-  "id, group_id, round_id, organizer_id, title, description, starts_at, ends_at, location, map_url, event_url, cost_per_person, currency, notes, status";
+  "id, group_id, round_id, organizer_id, title, description, starts_at, ends_at, location, map_url, event_url, cost_per_person, currency, notes, category, status";
 const ROUND_COLUMNS =
   "id, group_id, week_start, starts_at, ends_at, organizer_id, original_organizer_id, status, proposal_deadline, claimed, attempts, miss_reason";
 

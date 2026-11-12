@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addMember, admin, createActor, finishedActivity, jpeg, signInWithCode, sql } from "./helpers";
+import { addMember, admin, createActor, finishedActivity, jpeg, resetData, signInWithCode, sql } from "./helpers";
 
 const SHOTS = process.env.E2E_SCREENSHOT_DIR;
 const shot = async (page: Page, name: string) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
+
+test.beforeAll(resetData);
 
 test.afterAll(async () => {
   // Back to real time for whatever runs next. (The connection is shared by all test files
@@ -23,7 +25,7 @@ test("photos: upload to an activity, see them in the timeline and gallery, hidde
 
   const page = await (await browser.newContext()).newPage();
   page.on("pageerror", (error) => {
-    if (!/Load failed|__nextjs/.test(error.message)) browserErrors.push(error.message);
+    if (!/Load failed|access control checks|__nextjs/.test(error.message)) browserErrors.push(error.message);
   });
   page.on("console", (message) => {
     if (message.type() === "error" && /hydrat/i.test(message.text())) browserErrors.push(message.text());

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { forgetThisDevice } from "@/lib/push-client";
 import { createClient } from "@/lib/supabase/browser";
 
 export function SignOutButton() {
@@ -11,6 +12,7 @@ export function SignOutButton() {
 
   async function signOut() {
     setPending(true);
+    await forgetThisDevice(); // while still signed in: the server only removes one's own device
     await createClient().auth.signOut();
     router.replace("/sign-in");
     router.refresh();

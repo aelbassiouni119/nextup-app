@@ -13,6 +13,8 @@ import { canManage, type Member } from "@/lib/types";
 import { getGroupContext } from "@/server/data/group";
 import { getEvent, getNow } from "@/server/data/loop";
 import { AbsenceForm } from "./absence-form";
+import { CheckinPanel } from "@/components/checkin/checkin-panel";
+import { createClient } from "@/lib/supabase/server";
 import { AttendanceMarker } from "./attendance-marker";
 import { ChangeDateForm, EditDetailsForm } from "./manage-forms";
 
@@ -42,6 +44,17 @@ export default async function EventPage({ params }: PageProps<"/g/[groupId]/even
   const mine = attendees.find((a) => a.user_id === me.id);
   const myPending = absences.find((a) => a.userId === me.id && a.status === "pending");
   const pending = absences.filter((a) => a.status === "pending" && a.ballot);
+  const supabase = await createClient();
+  const { data: liveCheckin } = await supabase
+    .from("checkin_sessions")
+    .select("id, expires_at")
+    .eq("event_id", event.id)
+    .is("ended_at", null)
+    .maybeSingle();
+  const checkinOpen = upcoming && !!liveCheckin && new Date(liveCheckin.expires_at) > now;
+  const canStartCheckin = upcoming && new Date(event.starts_at).getTime() - now.getTime() <= 60 * 60_000;
+  const checkinHref = `${base}/events/${event.id}/checkin`;
+
   const start = zonedParts(new Date(event.starts_at), group.timezone);
   const end = event.ends_at ? zonedParts(new Date(event.ends_at), group.timezone) : null;
 
@@ -102,6 +115,36 @@ export default async function EventPage({ params }: PageProps<"/g/[groupId]/even
         </section>
       )}
 
+      {/* Check-in: the organizer runs it, everyone else scans or types the code. */}
+      {manages && checkinOpen && (
+        <Link href={checkinHref} className={buttonVariants({ size: "lg", className: "mb-4 h-12 w-full text-base" })}>
+          Open check-in screen
+        </Link>
+      )}
+      {manages && !checkinOpen && canStartCheckin && (
+        <div className="mb-4">
+          <RpcButton fn="start_checkin" args={{ p_event: event.id }} redirectTo={checkinHref}>
+            Start check-in
+          </RpcButton>
+        </div>
+      )}
+      {checkinOpen && mine && mine.status !== "attended" && mine.status !== "excused" && (
+        <section className="mb-4 rounded-card bg-card p-5" aria-labelledby="checkin-heading">
+          <h2 id="checkin-heading" className="text-lg font-semibold tracking-tight">
+            Check-in is open
+          </h2>
+          <p className="mt-1 mb-4 text-[15px] text-muted-foreground">
+            Scan the code on the organizer&apos;s phone, or type the six digits under it.
+          </p>
+          <CheckinPanel eventId={event.id} />
+        </section>
+      )}
+      {checkinOpen && mine?.status === "attended" && (
+        <p role="status" className="mb-4 rounded-card bg-success/10 p-5 text-[15px] font-medium text-success">
+          You&apos;re checked in.
+        </p>
+      )}
+
       {/* Asking to be absent */}
       {upcoming && !started && mine?.status === "expected" && !myPending && (
         <section className="mb-4 rounded-card bg-card p-5">
@@ -146,7 +189,7 @@ export default async function EventPage({ params }: PageProps<"/g/[groupId]/even
           {manages && started ? (
             <>
               <p className="mb-4 text-sm text-muted-foreground">
-                QR check-in arrives later. For now the organizer marks who came.
+                Members check in with the code on your check-in screen. You can also mark people here by hand.
                 {upcoming && " When you close the event, anyone left unmarked counts as missed."}
               </p>
               <AttendanceMarker
