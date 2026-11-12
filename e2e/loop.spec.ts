@@ -31,8 +31,9 @@ async function round(groupId: string) {
 }
 
 test.afterAll(async () => {
+  // Back to real time for whatever runs next. (The connection is shared by all test files
+  // and is closed when the test process exits.)
   await sql`delete from public.app_clock`;
-  await sql.end();
 });
 
 test("ten friends: rotation, volunteer, proposal, vote, absence, attendance, next week, missed deadline", async ({ browser }) => {

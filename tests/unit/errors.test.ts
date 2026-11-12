@@ -33,6 +33,20 @@ const CODES = [
   "not_expected",
   "ballot_open",
   "too_many_requests",
+  "photo_too_large",
+  "unsupported_photo",
+  "busy",
+  "delete_failed",
+  "upload_failed",
+  "move_failed",
+  "not_found",
+  "vault_locked",
+  "not_enrolled",
+  "needs_fresh_sign_in",
+  "needs_request",
+  "waiting",
+  "challenge_expired",
+  "passkey_rejected",
 ];
 
 test("every application error code has its own message", () => {

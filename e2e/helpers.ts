@@ -78,3 +78,41 @@ export async function signInWithCode(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/(g\/[0-9a-f-]{36}|groups\/new)$/);
   await page.waitForLoadState("networkidle");
 }
+
+/**
+ * Takes a group through one whole week behind the scenes and returns the finished activity:
+ * rotation started, organizer picked, go-karting proposed and approved, attendance taken,
+ * event closed. `everyone[0]` must be the group's owner.
+ */
+export async function finishedActivity(groupId: string, everyone: Actor[]): Promise<{ eventId: string; organizer: Actor }> {
+  await setClock("2026-12-31T12:00:00Z");
+  await act(everyone[0], "start_loop", { p_group: groupId });
+  await runJobsAt("2027-01-04T07:05:00Z");
+
+  const { data: round } = await admin.from("weekly_rounds").select("id, organizer_id").eq("group_id", groupId).single();
+  const organizer = everyone.find((a) => a.id === round!.organizer_id)!;
+  const draft = await act<string>(organizer, "save_proposal_draft", {
+    p_round: round!.id,
+    p_fields: { title: "Go-karting", starts_at: "2027-01-09T18:00:00Z", location: "Kartbahn Zürich", cost_per_person: 35, currency: "EUR" },
+  });
+  const ballot = await act<string>(organizer, "submit_proposal", { p_proposal: draft });
+  for (const voter of everyone) {
+    const { data: status } = await admin.from("ballots").select("status").eq("id", ballot).single();
+    if (status!.status !== "open") break;
+    await act(voter, "cast_vote", { p_ballot: ballot, p_choice: true });
+  }
+
+  const { data: event } = await admin.from("events").select("id").eq("round_id", round!.id).single();
+  await setClock("2027-01-09T18:05:00Z");
+  for (const person of everyone) {
+    await act(organizer, "mark_attendance", { p_event: event!.id, p_user: person.id, p_status: "attended" });
+  }
+  await act(organizer, "complete_event", { p_event: event!.id });
+  return { eventId: event!.id, organizer };
+}
+
+/** A real JPEG of the given colour, for upload tests. */
+export async function jpeg(colour: string): Promise<Buffer> {
+  const sharp = (await import("sharp")).default;
+  return sharp({ create: { width: 1200, height: 900, channels: 3, background: colour } }).jpeg().toBuffer();
+}

@@ -2,7 +2,10 @@ import { ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
+import { formatDay, formatWhen } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
 import { getMe, getMyGroups } from "@/server/data/group";
+import { Passkeys } from "./passkeys";
 import { ProfileForm } from "./profile-form";
 import { SignOutButton } from "./sign-out-button";
 
@@ -10,6 +13,22 @@ export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
   const [me, groups] = await Promise.all([getMe(), getMyGroups()]);
+
+  const supabase = await createClient();
+  const [{ data: credentials }, { data: enrolments }] = await Promise.all([
+    supabase.from("vault_credentials").select("id, device_name, created_at, last_used_at").order("created_at"),
+    supabase.from("vault_enrolments").select("id, status, available_at").in("status", ["pending", "approved"]).order("created_at", { ascending: false }).limit(1),
+  ]);
+  const zone = groups[0]?.timezone ?? "Europe/Zurich";
+  const passkeys = (credentials ?? []).map((c) => ({
+    id: c.id as string,
+    deviceName: (c.device_name as string | null) ?? "A device",
+    added: formatDay(new Date(c.created_at), zone),
+    lastUsed: c.last_used_at ? formatDay(new Date(c.last_used_at), zone) : null,
+  }));
+  const pendingDevice = enrolments?.[0]
+    ? { id: enrolments[0].id as string, status: enrolments[0].status as string, availableLabel: `on ${formatWhen(new Date(enrolments[0].available_at), zone)}` }
+    : null;
 
   return (
     <main className="mx-auto max-w-md px-5 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+2rem)]">
@@ -50,6 +69,8 @@ export default async function ProfilePage() {
           Create a new group
         </Link>
       </section>
+
+      <Passkeys passkeys={passkeys} pending={pendingDevice} />
 
       <div className="mt-8">
         <SignOutButton />

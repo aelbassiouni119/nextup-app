@@ -16,7 +16,11 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   globalTeardown: "./e2e/global-teardown.ts",
   use: { baseURL: ORIGIN, trace: "retain-on-failure" },
-  projects: [{ name: "iphone", use: { ...devices["iPhone 14"] } }],
+  projects: [
+    { name: "iphone", use: { ...devices["iPhone 14"] }, testIgnore: "**/vault.spec.ts" },
+    // Passkeys need a simulated authenticator, which only Chromium offers to tests.
+    { name: "passkeys", use: { ...devices["Pixel 7"] }, testMatch: "**/vault.spec.ts" },
+  ],
   webServer: {
     command: `npx next dev --port ${PORT}`,
     url: `${ORIGIN}/sign-in`,
