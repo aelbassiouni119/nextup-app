@@ -3,10 +3,11 @@
 A private app for friend groups. Every week one member is picked to plan an activity, the group
 votes on it, and once it is approved everyone is expected to show up.
 
-**Status: Phases 1 to 4 of 5 are built.** Groups, invitations, the whole weekly loop, photos with
-a memory timeline and a passkey-protected hidden gallery, QR check-in and push notifications
-work. The ideas bank, the yearly recap and account export are the last phase (see
-[What's next](#whats-next)).
+**Status: all five phases are built and run locally. Nothing is deployed yet**, and nothing has
+been tried on a real iPhone (see [Known limits](#known-limits)). Groups, invitations, the whole
+weekly loop, photos with a memory timeline and a passkey-protected hidden gallery, QR check-in,
+push notifications, the ideas bank, the yearly recap, the Apple album link, and data export and
+account deletion work.
 
 - Design: [`docs/superpowers/specs/2026-11-11-next-up-design.md`](docs/superpowers/specs/2026-11-11-next-up-design.md)
 - Original brief: [`docs/superpowers/specs/master-prompt.md`](docs/superpowers/specs/master-prompt.md)
@@ -166,6 +167,27 @@ psql "$DATABASE_URL" -c "delete from app_clock;"
 
 In production the offset stays at zero.
 
+## Ideas, recap, album link, your data
+
+- **Ideas bank.** Anyone saves activity ideas (what, where, link, cost, kind) and marks
+  favourites. Saving an idea tells nobody and starts no vote. This week's organizer can tap
+  **Use for this week** to start their proposal from an idea.
+- **Yearly recap.** For every year with at least one finished activity: a deck of slides with
+  the real numbers (activities, organizers, busiest month, attendance, kinds, photos) and
+  positive awards only (Adventure Planner, Always There, Photographer, Idea Machine; ties share).
+  It never shows or counts a hidden photo. In January the group is told once that last year's
+  recap is ready. The last slide shares a summary card (numbers and awards, no photos).
+- **Apple Shared Album.** Admins can store the link to the group's album; everyone gets an
+  **Open Apple Shared Album** button. It is only a link: Apple offers no way for an app like this
+  to read or sync a Shared Album. Normal photos have a **Share** button that opens the phone's
+  share sheet (from there: "Add to Shared Album"). Hidden photos have no Share button.
+- **Your data.** Profile → **Download my data** (one JSON file with what you wrote or what is
+  about you alone) and **Delete account** (type your email to confirm). What deletion removes and
+  what stays is in [docs/account-deletion-policy.md](docs/account-deletion-policy.md).
+- **Native iPhone app.** Not built. [docs/native-ios-roadmap.md](docs/native-ios-roadmap.md)
+  records what one could add (proximity check-in, push without installing) and what Apple's
+  frameworks allow.
+
 ## Run it locally
 
 You need Node 20+, Docker Desktop (running) and the Supabase CLI.
@@ -204,7 +226,9 @@ npm run lint
 The database tests create real users and call the real database functions: group isolation,
 invitations, roles, and the whole weekly loop (majority rule, rotation fairness, daylight-saving
 weeks, deadlines, suspensions, volunteers, absences, attendance, the job runner). The browser tests
-walk two full scenarios, including ten friends through a complete week. Running the tests pauses
+cover seven scenarios (sign-in and groups, ten friends through a complete week, photos, the
+hidden gallery with a simulated passkey, check-in, push settings, and the extras: ideas, recap in
+dark mode, album link, data export, account deletion) and fail on any browser error. Running the tests pauses
 the 5-minute job; `npm run db:reset` (or the end of `npm test`) switches it back on. Both test
 commands refuse to run against anything but local Supabase.
 
@@ -252,7 +276,25 @@ The app has only been run locally. To put it online you will need:
 3. A Vercel project with the variables above (your own domain for `NEXT_PUBLIC_APP_URL`, your own
    address for `BOOTSTRAP_EMAIL`).
 
+4. Push: generate keys, set the four push variables, and insert the delivery URL and secret into
+   the `job_config` table (`scripts/push-setup.ts` shows the two rows).
+5. Check that `pg_cron` and `pg_net` are enabled in the Supabase project (the migrations expect
+   them), and that the storage host allows the app's domain to fetch files (used by photo Share).
+6. Passkeys are bound to the domain: choose the final domain before members set up the hidden
+   gallery, because passkeys made on one domain do not work on another.
+
 ## Known limits
+
+- Nothing has been deployed or tried on a real iPhone yet. Untested on real devices: passkeys,
+  push delivery, camera QR scanning, the share sheet (photo and recap card), Home Screen install.
+- The first passkey of an account can be added right after signing in by email. Whoever controls
+  the mailbox of a member who never set up the hidden gallery can therefore open it. Later
+  devices need an already-trusted device or a 24-hour wait.
+- The recap is computed live: deleting an account removes that person's attendance from past
+  years' numbers.
+- Sharing a photo fetches the full-size copy first; on a slow connection the share sheet takes a
+  moment to appear, and iOS may then refuse it because the tap is too long ago (the photo is
+  downloaded instead).
 
 - Sign-in links open in Safari, not in the installed Home Screen app. That is why the email also
   carries a code you can type into the app.
@@ -282,9 +324,3 @@ The app has only been run locally. To put it online you will need:
 - Opening an old, used invitation link shows "already used" even to someone who is in the group.
 - If a person's email address is changed in Supabase directly, their profile keeps the old one.
   The app offers no way to change email yet.
-
-## What's next
-
-| Phase | Contents |
-| --- | --- |
-| 5. Extras | Ideas bank, yearly recap, Apple Shared Album link, account export and deletion, native iOS feasibility notes |

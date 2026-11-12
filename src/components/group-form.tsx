@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent, useSyncExternalStore } from "react";
 import { controlClass, Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { messageFor } from "@/lib/errors";
@@ -18,6 +18,12 @@ type Props = {
 
 const CURRENCIES = ["CHF", "EUR", "USD", "GBP"];
 
+const NONE: string[] = [];
+let cachedZones: string[] | null = null;
+const neverChanges = () => () => {};
+const noTimezones = () => NONE;
+const browserTimezones = () => (cachedZones ??= Intl.supportedValuesOf("timeZone"));
+
 export function GroupForm({ groupId, initial }: Props) {
   const router = useRouter();
   const [values, setValues] = useState(initial);
@@ -26,7 +32,10 @@ export function GroupForm({ groupId, initial }: Props) {
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const timezones = useMemo(() => Intl.supportedValuesOf("timeZone"), []);
+  // The server and the browser know slightly different lists of timezones, so the list is
+  // only filled in by the browser; until then the select holds just the current value.
+  const known = useSyncExternalStore(neverChanges, browserTimezones, noTimezones);
+  const timezones = known.includes(values.timezone) ? known : [values.timezone, ...known];
   const currencies = CURRENCIES.includes(initial.currency) ? CURRENCIES : [initial.currency, ...CURRENCIES];
 
   function set<K extends keyof Values>(key: K, value: Values[K]) {

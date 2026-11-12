@@ -30,11 +30,11 @@ test("the export holds a person's own data from all their groups, and nothing wr
   const data = await exportAccount(member.id);
   const text = JSON.stringify(data);
 
-  expect(data.profile.email).toBe(member.email);
-  expect(data.groups.map((x: { name: string }) => x.name).sort()).toEqual(["Loop Group", "Second Group"]);
-  expect(data.absence_requests.map((r: { reason: string }) => r.reason)).toEqual(["My own reason"]);
-  expect(data.ideas.map((i: { title: string }) => i.title)).toEqual(["My idea"]);
-  expect(data.photos.uploaded.map((p: { caption: string }) => p.caption)).toEqual(["Mine"]);
+  expect(data.profile!.email).toBe(member.email);
+  expect(data.groups.map((x) => x.name).sort()).toEqual(["Loop Group", "Second Group"]);
+  expect(data.absence_requests.map((r) => r.reason)).toEqual(["My own reason"]);
+  expect(data.ideas.map((i) => i.title)).toEqual(["My idea"]);
+  expect(data.photos.uploaded.map((p) => p.caption)).toEqual(["Mine"]);
   expect(data.photos.hidden_count).toBe(1);
   expect(data.attendance).toHaveLength(1);
 
