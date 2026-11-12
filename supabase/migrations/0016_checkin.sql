@@ -146,7 +146,8 @@ begin
 
   v_token := translate(encode(gen_random_bytes(32), 'base64'), '+/=', '-_');
   loop
-    v_code := lpad((floor(random() * 1000000))::int::text, 6, '0');
+    -- Six digits from the cryptographic generator (not random(), which is predictable).
+    v_code := lpad((('x' || encode(gen_random_bytes(4), 'hex'))::bit(32)::bigint % 1000000)::text, 6, '0');
     exit when not exists (
       select 1 from public.checkin_challenges c
        where c.session_id = p_session and c.short_code = v_code and c.expires_at > public.app_now());
@@ -188,13 +189,15 @@ begin
     raise exception using errcode = 'P0001', message = 'rate_limited';
   end if;
 
-  v_typed := regexp_match(coalesce(p_code, ''), '^([0-9a-fA-F-]{36}):([0-9]{6})$');
+  v_typed := regexp_match(coalesce(p_code, ''),
+    '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}):([0-9]{6})$');
   if v_typed is not null then
     select c.* into v_challenge
       from public.checkin_challenges c
       join public.checkin_sessions s on s.id = c.session_id
      where s.event_id = v_typed[1]::uuid and c.short_code = v_typed[2]
-     order by c.issued_at desc limit 1;
+     -- A live code first, so an old one with the same digits cannot shadow it.
+     order by (c.expires_at > public.app_now()) desc, c.issued_at desc limit 1;
   else
     select * into v_challenge from public.checkin_challenges where token = p_code;
   end if;
@@ -282,6 +285,10 @@ as $$
 declare
   v_count int;
 begin
+  -- Same lock order as everything else that touches a group's check-in (group first).
+  if p_group is not null then
+    perform public.lock_group(p_group);
+  end if;
   update public.checkin_sessions s
      set ended_at = public.app_now()
    where s.ended_at is null
@@ -319,7 +326,7 @@ $$;
 
 create function public.job_step_list()
 returns text[]
-language sql immutable
+language sql stable
 as $$
   select array[
     'close_due_ballots',           -- votes whose time is up

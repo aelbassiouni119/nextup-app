@@ -30,7 +30,9 @@ create table public.notification_preferences (
 alter table public.notifications
   add column pushed_at       timestamptz,
   add column push_claimed_at timestamptz,
-  add column push_attempts   int not null default 0;
+  add column push_attempts   int not null default 0,
+  -- Set while the person is in their quiet hours: not offered again before this time.
+  add column push_hold_until timestamptz;
 
 create index notifications_push_outbox_idx on public.notifications (created_at) where pushed_at is null;
 
@@ -53,9 +55,13 @@ begin
   if auth.uid() is null then
     raise exception using errcode = 'P0001', message = 'unauthenticated';
   end if;
-  if p_endpoint is null or p_endpoint !~ '^https://[^\s]+$' or char_length(p_endpoint) > 1000
-     or coalesce(p_p256dh, '') = '' or char_length(p_p256dh) > 200
-     or coalesce(p_auth, '') = '' or char_length(p_auth) > 100 then
+  -- The server will send requests to this address, so it must be one of the browsers' push
+  -- services and nothing else (never an address a member made up). Keys must have the size
+  -- real browser keys have: 65 and 16 bytes, base64url.
+  if p_endpoint is null or char_length(p_endpoint) > 1000
+     or p_endpoint !~ '^https://([a-z0-9-]+\.)*(fcm\.googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)/[^\s]*$'
+     or p_p256dh is null or p_p256dh !~ '^[A-Za-z0-9_-]{86,88}=?$'
+     or p_auth is null or p_auth !~ '^[A-Za-z0-9_-]{22,24}=?=?$' then
     raise exception using errcode = 'P0001', message = 'invalid_input';
   end if;
 
@@ -66,6 +72,12 @@ begin
     set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, device_label = excluded.device_label;
 
   insert into public.notification_preferences (user_id) values (auth.uid()) on conflict do nothing;
+
+  -- Ten devices are plenty for one person; the oldest makes room.
+  delete from public.push_subscriptions
+   where user_id = auth.uid()
+     and id not in (select id from public.push_subscriptions
+                     where user_id = auth.uid() order by created_at desc, id desc limit 10);
 end;
 $$;
 
@@ -105,7 +117,8 @@ begin
     raise exception using errcode = 'P0001', message = 'invalid_input';
   end;
 
-  if coalesce(array_length(v_muted, 1), 0) > 40 then
+  if coalesce(array_length(v_muted, 1), 0) > 40
+     or exists (select 1 from unnest(v_muted) as kind where char_length(kind) > 40) then
     raise exception using errcode = 'P0001', message = 'invalid_input';
   end if;
   if p_fields ? 'timezone'
@@ -146,6 +159,7 @@ as $$
        and n.push_attempts < 3
        and n.created_at > public.app_now() - interval '12 hours'
        and (n.push_claimed_at is null or n.push_claimed_at < public.app_now() - interval '5 minutes')
+       and (n.push_hold_until is null or n.push_hold_until <= public.app_now())
      order by n.created_at
      limit p_limit
        for update skip locked
@@ -157,11 +171,26 @@ as $$
   returning n.id, n.user_id, n.kind, n.title, n.body, n.link, n.dedupe_key, n.created_at;
 $$;
 
+-- Whether the delivery endpoint has anything to do right now: a notification to push, or a
+-- photo whose move to or from the hidden gallery was interrupted and needs finishing.
+create function public.delivery_wanted()
+returns boolean
+language sql stable security definer
+set search_path = public, extensions
+as $$
+  select exists (select 1 from public.notifications
+                  where pushed_at is null and push_attempts < 3
+                    and created_at > public.app_now() - interval '12 hours'
+                    and (push_hold_until is null or push_hold_until <= public.app_now()))
+      or exists (select 1 from public.media_assets
+                  where (hidden and bucket = 'media') or (not hidden and bucket = 'vault'));
+$$;
+
 -- Knocks on the app's delivery endpoint, if one is configured. Called every minute.
 create function public.trigger_push_delivery()
 returns void
 language plpgsql security definer
-set search_path = public, extensions, net
+set search_path = public, extensions
 as $$
 declare
   v_url    text;
@@ -173,9 +202,7 @@ begin
     return;
   end if;
   -- Nothing waiting: do not make a request at all.
-  if not exists (select 1 from public.notifications
-                  where pushed_at is null and push_attempts < 3
-                    and created_at > public.app_now() - interval '12 hours') then
+  if not public.delivery_wanted() then
     return;
   end if;
   perform net.http_post(
@@ -220,17 +247,23 @@ grant execute on function public.save_push_subscription(text, text, text, text) 
 grant execute on function public.delete_push_subscription(text) to authenticated;
 grant execute on function public.save_notification_preferences(jsonb) to authenticated;
 
--- Gives a claimed notification back to the outbox without counting the attempt
--- (used when the person is in their quiet hours).
-create function public.release_push_claim(p_notification uuid)
+-- Gives a claimed notification back to the outbox without counting the attempt.
+-- With `p_hold_minutes` it is also set aside for that long (the person is in their quiet
+-- hours), so that held notifications do not crowd out everyone else's.
+create function public.release_push_claim(p_notification uuid, p_hold_minutes int default 0)
 returns void
 language sql security definer
 set search_path = public, extensions
 as $$
   update public.notifications
-     set push_claimed_at = null, push_attempts = greatest(push_attempts - 1, 0)
+     set push_claimed_at = null,
+         push_attempts = greatest(push_attempts - 1, 0),
+         push_hold_until = case when p_hold_minutes > 0
+                                then public.app_now() + make_interval(mins => p_hold_minutes) end
    where id = p_notification and pushed_at is null;
 $$;
 
-revoke execute on function public.release_push_claim(uuid) from public, anon, authenticated;
-grant execute on function public.release_push_claim(uuid) to service_role;
+revoke execute on function public.release_push_claim(uuid, int) from public, anon, authenticated;
+grant execute on function public.release_push_claim(uuid, int) to service_role;
+revoke execute on function public.delivery_wanted() from public, anon, authenticated;
+grant execute on function public.delivery_wanted() to service_role;

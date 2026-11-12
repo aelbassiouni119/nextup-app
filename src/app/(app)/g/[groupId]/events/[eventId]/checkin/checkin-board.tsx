@@ -21,6 +21,7 @@ export function CheckinBoard({ sessionId, eventHref, people }: { sessionId: stri
   const [board, setBoard] = useState<Board | null>(null);
   const [closed, setClosed] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
 
   useEffect(() => {
     let stopped = false;
@@ -40,6 +41,11 @@ export function CheckinBoard({ sessionId, eventHref, people }: { sessionId: stri
         } else if (response.status === 409 || response.status === 403) {
           setClosed(true);
           return; // nothing more to poll for
+        } else if (response.status === 401) {
+          setSignedOut(true);
+          return;
+        } else {
+          setOffline(true); // a passing server problem: keep the current code and try again
         }
       } catch {
         if (!stopped) setOffline(true);
@@ -58,6 +64,18 @@ export function CheckinBoard({ sessionId, eventHref, people }: { sessionId: stri
   const expectedPeople = people.filter((p) => statusOf(p.id) !== "excused");
   const arrived = expectedPeople.filter((p) => statusOf(p.id) === "attended");
 
+  if (signedOut) {
+    return (
+      <section className="rounded-card bg-card p-5 text-center" role="alert">
+        <h2 className="text-lg font-semibold tracking-tight">You&apos;ve been signed out</h2>
+        <p className="mt-1 mb-4 text-[15px] text-muted-foreground">Sign in again to continue the check-in.</p>
+        <Link href={`/sign-in?next=${encodeURIComponent(eventHref)}`} className={buttonVariants({ size: "lg", className: "h-12 w-full text-base" })}>
+          Sign in
+        </Link>
+      </section>
+    );
+  }
+
   if (closed) {
     return (
       <section className="rounded-card bg-card p-5 text-center">
@@ -72,7 +90,8 @@ export function CheckinBoard({ sessionId, eventHref, people }: { sessionId: stri
 
   return (
     <>
-      <section className="mb-4 rounded-card bg-card p-5 text-center" aria-live="polite">
+      {/* Not a live region: the code changes every few seconds and would be read out each time. */}
+      <section className="mb-4 rounded-card bg-card p-5 text-center">
         {board ? (
           <>
             <div
@@ -95,7 +114,7 @@ export function CheckinBoard({ sessionId, eventHref, people }: { sessionId: stri
         )}
         {offline && (
           <p role="alert" className="mt-2 text-sm text-destructive">
-            No connection. Retrying…
+            Can&apos;t reach the server. Retrying…
           </p>
         )}
       </section>

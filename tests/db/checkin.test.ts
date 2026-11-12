@@ -201,7 +201,45 @@ test("my_attendance shows the caller only their own history", async () => {
   await expectError(outsider.client.rpc("my_attendance", { p_group: g.group }), "forbidden");
 });
 
-test("the eleventh attempt in a minute is rate limited", async () => {
-  for (let i = 0; i < 10; i++) await redeem(member, "wrong-code");
-  await expectError(redeem(member, "wrong-code"), "rate_limited");
+test("guessing is cut off: more than ten attempts in a minute are rate limited", async () => {
+  // 22 attempts span at most two one-minute windows, so at least one must be refused.
+  const outcomes: (string | undefined)[] = [];
+  for (let i = 0; i < 22; i++) outcomes.push((await redeem(member, "wrong-code")).error?.message);
+  expect(outcomes).toContain("rate_limited");
+  expect(outcomes.filter((o) => o === undefined).length).toBeLessThanOrEqual(20);
+});
+
+test("codes stop working when the group cancels the event", async () => {
+  await sql`update public.checkin_sessions set ended_at = public.app_now()`;
+  await at(-50);
+  session = (await start()).data;
+  const { token } = await issue();
+  const { data: ballot } = await g.organizer.client.rpc("request_event_cancel", { p_event: g.event.id });
+  await voteAll(g.users.filter((u) => u.id !== g.organizer.id).slice(0, 4), ballot, true);
+  expect((await eventRow(g.event.id)).status).toBe("cancelled");
+  await expectRefused(redeem(member, token), "checkin_closed");
+  await expectError(g.organizer.client.rpc("issue_checkin_challenge", { p_session: session }), "checkin_closed");
+});
+
+test("a typed code only works for the event it belongs to", async () => {
+  const { short_code } = await issue();
+  const [{ id: otherGroup }] = await sql`insert into public.groups (name) values ('Elsewhere') returning id`;
+  const [{ id: round }] = await sql`
+    insert into public.weekly_rounds (group_id, week_start, starts_at, ends_at, status, proposal_deadline)
+    values (${otherGroup}, '2027-01-04', now(), now() + interval '7 days', 'approved', now()) returning id`;
+  const [{ id: proposal }] = await sql`
+    insert into public.activity_proposals (group_id, round_id, status, title) values (${otherGroup}, ${round}, 'approved', 'Other') returning id`;
+  const [{ id: otherEvent }] = await sql`
+    insert into public.events (group_id, round_id, proposal_id, title, starts_at) values (${otherGroup}, ${round}, ${proposal}, 'Other', now()) returning id`;
+  await expectRefused(redeem(member, `${otherEvent}:${short_code}`), "checkin_invalid");
+  await expectRefused(redeem(member, `------------------------------------:${short_code}`), "checkin_invalid");
+  expect((await redeem(member, `${g.event.id}:${short_code}`)).data.result).toBe("checked_in");
+});
+
+test("an old expired code with the same digits does not shadow the live one", async () => {
+  const live = await issue();
+  await sql`
+    insert into public.checkin_challenges (session_id, token, short_code, issued_at, expires_at)
+    values (${session}, 'stale-token', ${live.short_code}, public.app_now() - interval '5 minutes', public.app_now() - interval '4 minutes')`;
+  expect((await redeem(member, `${g.event.id}:${live.short_code}`)).data.result).toBe("checked_in");
 });

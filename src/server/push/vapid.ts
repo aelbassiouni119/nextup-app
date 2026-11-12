@@ -10,5 +10,6 @@ export function vapidSender(): PushSender | null {
   if (!publicKey || !privateKey || !subject) return null;
 
   return (target, payload, options) =>
-    sendNotification(target, payload, { ...options, vapidDetails: { subject, publicKey, privateKey } });
+    // A push service that does not answer within five seconds must not hold up everyone else.
+    sendNotification(target, payload, { ...options, timeout: 5000, vapidDetails: { subject, publicKey, privateKey } });
 }

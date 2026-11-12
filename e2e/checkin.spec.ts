@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addMember, admin, approvedActivity, createActor, resetData, setClock, signInWithCode, sql } from "./helpers";
+import { act, addMember, admin, approvedActivity, createActor, resetData, setClock, signInWithCode, sql } from "./helpers";
 
 test.beforeAll(resetData);
 
@@ -17,7 +17,8 @@ test("check-in: the organizer shows a code, a member types it, both screens conf
   const groupId = await owner.client.rpc("create_group", { p_name: "Check-in Crew" }).then((r) => r.data as string);
   for (const friend of friends) await addMember(groupId, friend);
   const { eventId, organizer } = await approvedActivity(groupId, everyone);
-  const [scanner, latecomer] = everyone.filter((a) => a.id !== organizer.id);
+  // Two plain members: not the organizer and not the owner (who may also run check-in).
+  const [scanner, latecomer] = friends.filter((a) => a.id !== organizer.id);
   const eventUrl = `/g/${groupId}/events/${eventId}`;
 
   await setClock("2027-01-09T17:40:00Z"); // twenty minutes before it starts
@@ -53,28 +54,29 @@ test("check-in: the organizer shows a code, a member types it, both screens conf
   const reuse = await latecomer.client.rpc("redeem_checkin", { p_code: `${eventId}:${code}` });
   expect(reuse.data).toMatchObject({ result: "refused", reason: "checkin_used" });
 
+  // Only the organizer's screen can get codes: a member asking the same endpoint is refused.
+  const { data: liveSession } = await admin.from("checkin_sessions").select("id").eq("event_id", eventId).is("ended_at", null).single();
+  const asMember = await memberPage.request.post("/api/v1/checkin/challenge", { data: { sessionId: liveSession!.id } });
+  expect(asMember.status()).toBe(403);
+  expect(await asMember.text()).not.toContain("token");
+
   // Scanning the QR with the phone's camera leads to a page that checks in on a button press.
-  const { data: live } = await admin
-    .from("checkin_challenges")
-    .select("token")
-    .is("used_at", null)
-    .order("issued_at", { ascending: false })
-    .limit(1)
-    .single();
   const cameraPage = await (await browser.newContext()).newPage();
   await signInWithCode(cameraPage, latecomer.email);
-  await cameraPage.goto(`/checkin/${live!.token}`);
+  const [fresh] = await act<{ token: string }[]>(organizer, "issue_checkin_challenge", { p_session: liveSession!.id });
+  await cameraPage.goto(`/checkin/${fresh.token}`);
   const { data: beforePress } = await admin.from("event_attendees").select("status").eq("event_id", eventId).eq("user_id", latecomer.id).single();
   expect(beforePress!.status).toBe("expected"); // opening the link alone does nothing
   await cameraPage.getByRole("button", { name: "Check in" }).click();
-  await expect(cameraPage.getByText(/You're checked in|That code has expired|That code was just used/)).toBeVisible();
+  await expect(cameraPage.getByText("You're checked in")).toBeVisible();
+  await expect(organizerPage.getByRole("heading", { name: /Checked in · 2 of 4/ })).toBeVisible({ timeout: 10_000 });
 
   // Ending check-in stops every code.
-  const fresh = (await organizerPage.getByTestId("checkin-code").textContent())!.trim();
+  const lastCode = (await organizerPage.getByTestId("checkin-code").textContent())!.trim();
   await organizerPage.getByRole("button", { name: "End check-in" }).click();
   await expect(organizerPage).toHaveURL(new RegExp(`${eventUrl}$`));
   const afterEnd = await everyone.find((a) => a.id !== organizer.id && a.id !== scanner.id && a.id !== latecomer.id)!.client.rpc("redeem_checkin", {
-    p_code: `${eventId}:${fresh}`,
+    p_code: `${eventId}:${lastCode}`,
   });
   expect(afterEnd.data).toMatchObject({ result: "refused", reason: "checkin_closed" });
 

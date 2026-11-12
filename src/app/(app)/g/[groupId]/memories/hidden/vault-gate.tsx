@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { messageFor } from "@/lib/errors";
+import { forgetThisDevice } from "@/lib/push-client";
 import { createClient } from "@/lib/supabase/browser";
 
 type Status = {
@@ -97,6 +98,7 @@ export function VaultGate({ groupId }: { groupId: string }) {
     });
 
   const signOut = async () => {
+    await forgetThisDevice();
     await createClient().auth.signOut();
     router.replace(`/sign-in?next=${encodeURIComponent(`/g/${groupId}/memories/hidden`)}`);
   };

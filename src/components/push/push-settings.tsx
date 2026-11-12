@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { controlClass, Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { messageFor } from "@/lib/errors";
+import { currentSubscription, deviceLabel, saveSubscription } from "@/lib/push-client";
 import { createClient } from "@/lib/supabase/browser";
 
 type Group = { key: string; label: string; description: string; kinds: string[] };
@@ -40,11 +41,16 @@ export function PushSettings({ vapidKey, groups, initial, deviceCount }: Props) 
         return isIos() && !isInstalled() ? "needs_install" : "unsupported";
       }
       if (Notification.permission === "denied") return "blocked";
-      const registration = await navigator.serviceWorker.getRegistration();
-      const subscription = await registration?.pushManager.getSubscription();
-      return subscription ? "on" : "off";
+      // Register the worker now, so that turning push on later can ask for permission
+      // immediately on the tap (some browsers only allow the prompt right after a tap).
+      await navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+      const subscription = await currentSubscription();
+      if (!subscription) return "off";
+      // The browser is subscribed. Make sure the server has it under the person who is
+      // signed in now: the device may have belonged to someone else before.
+      return (await saveSubscription(subscription, deviceLabel())) ? "on" : "off";
     }
-    detect().then(setDevice);
+    detect().then(setDevice).catch(() => setDevice("unsupported"));
   }, []);
 
   async function turnOn() {
@@ -52,22 +58,17 @@ export function PushSettings({ vapidKey, groups, initial, deviceCount }: Props) 
     setBusy(true);
     setNote(null);
     try {
-      const registration = await navigator.serviceWorker.register("/sw.js");
-      await navigator.serviceWorker.ready;
-      // Asked here, in response to the tap, and nowhere else.
+      // First thing after the tap, before anything else is awaited.
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
         setDevice(permission === "denied" ? "blocked" : "off");
+        if (permission === "default") setNote({ kind: "error", text: "Your phone didn't ask, or the question was dismissed. Tap again and choose Allow." });
         return;
       }
+      const registration = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register("/sw.js"));
+      await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(vapidKey) });
-      const label = isIos() ? "iPhone or iPad" : /Android/.test(navigator.userAgent) ? "Android phone" : "Computer";
-      const response = await fetch("/api/v1/push/subscribe", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...subscription.toJSON(), label }),
-      });
-      if (!response.ok) throw new Error("save failed");
+      if (!(await saveSubscription(subscription, deviceLabel()))) throw new Error("save failed");
       setDevice("on");
       router.refresh();
     } catch {
@@ -79,26 +80,41 @@ export function PushSettings({ vapidKey, groups, initial, deviceCount }: Props) 
 
   async function turnOff() {
     setBusy(true);
-    const registration = await navigator.serviceWorker.getRegistration();
-    const subscription = await registration?.pushManager.getSubscription();
-    if (subscription) {
-      await fetch("/api/v1/push/subscribe", {
-        method: "DELETE",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ endpoint: subscription.endpoint }),
-      });
-      await subscription.unsubscribe();
+    setNote(null);
+    try {
+      const subscription = await currentSubscription();
+      if (subscription) {
+        await fetch("/api/v1/push/subscribe", {
+          method: "DELETE",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ endpoint: subscription.endpoint }),
+        });
+        await subscription.unsubscribe();
+      }
+      setDevice("off");
+      router.refresh();
+    } catch {
+      setNote({ kind: "error", text: "Couldn't turn notifications off. Check your connection and try again." });
+    } finally {
+      setBusy(false);
     }
-    setDevice("off");
-    setBusy(false);
-    router.refresh();
   }
 
   async function sendTest() {
     setBusy(true);
-    const response = await fetch("/api/v1/push/test", { method: "POST" });
-    setBusy(false);
-    setNote(response.ok ? { kind: "ok", text: "Sent. It should arrive in a moment." } : { kind: "error", text: "The test couldn't be sent." });
+    setNote(null);
+    try {
+      const response = await fetch("/api/v1/push/test", { method: "POST" });
+      setNote(
+        response.ok
+          ? { kind: "ok", text: "Sent. It should arrive in a moment." }
+          : { kind: "error", text: response.status === 429 ? "That's enough tests for now. Try again in a few minutes." : "The test couldn't be sent." },
+      );
+    } catch {
+      setNote({ kind: "error", text: "The test couldn't be sent. Check your connection." });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function save(event: FormEvent) {

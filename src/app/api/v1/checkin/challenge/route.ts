@@ -15,18 +15,23 @@ export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("issue_checkin_challenge", { p_session: body.sessionId });
   if (error) {
-    const closed = error.message === "checkin_closed";
-    return NextResponse.json({ error: closed ? "checkin_closed" : "forbidden" }, { status: closed ? 409 : 403 });
+    if (error.message === "checkin_closed") return NextResponse.json({ error: "checkin_closed" }, { status: 409 });
+    if (error.message === "forbidden") return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    // Anything else is a passing problem: the screen keeps its code and tries again.
+    console.error("checkin challenge failed", error.message);
+    return NextResponse.json({ error: "server_error" }, { status: 503 });
   }
-  const challenge = data[0] as { token: string; short_code: string; expires_at: string };
+  const challenge = (data as { token: string; short_code: string; expires_at: string }[] | null)?.[0];
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const { data: session } = await supabase.from("checkin_sessions").select("event_id").eq("id", body.sessionId).maybeSingle();
+  if (!challenge || !session || !appUrl) return NextResponse.json({ error: "server_error" }, { status: 503 });
 
-  const { data: session } = await supabase.from("checkin_sessions").select("event_id").eq("id", body.sessionId).single();
   const { data: attendees } = await supabase
     .from("event_attendees")
     .select("user_id, status, method")
-    .eq("event_id", session!.event_id);
+    .eq("event_id", session.event_id);
 
-  const url = `${process.env.NEXT_PUBLIC_APP_URL}/checkin/${challenge.token}`;
+  const url = `${new URL(appUrl).origin}/checkin/${challenge.token}`;
   const qr = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
 
   return NextResponse.json(
