@@ -1,5 +1,6 @@
-import { Banknote, CalendarClock, ExternalLink, MapPin, StickyNote } from "lucide-react";
+import { Banknote, CalendarClock, ExternalLink, MapPin, StickyNote, Tag } from "lucide-react";
 import type { ReactNode } from "react";
+import { categoryLabel } from "@/lib/categories";
 import { formatMoney, formatTime, formatWhen, linkLabel } from "@/lib/format";
 import { mapsHref } from "@/lib/loop-types";
 
@@ -13,6 +14,7 @@ type Activity = {
   cost_per_person: number | null;
   currency: string | null;
   notes: string | null;
+  category?: string | null;
 };
 
 function Row({ icon, children }: { icon: ReactNode; children: ReactNode }) {
@@ -69,6 +71,9 @@ export function ActivityDetails({ activity, timezone }: { activity: Activity; ti
             </span>
             {Number(activity.cost_per_person) > 0 && " per person"}
           </Row>
+        )}
+        {categoryLabel(activity.category) && (
+          <Row icon={<Tag className="size-5" aria-hidden />}>{categoryLabel(activity.category)}</Row>
         )}
         {link && (
           <Row icon={<ExternalLink className="size-5" aria-hidden />}>

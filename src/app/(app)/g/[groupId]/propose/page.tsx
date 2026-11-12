@@ -48,6 +48,7 @@ export default async function ProposePage({ params }: PageProps<"/g/[groupId]/pr
           cost: draft?.cost_per_person != null ? String(draft.cost_per_person) : "",
           currency: draft?.currency ?? group.currency,
           notes: draft?.notes ?? "",
+          category: draft?.category ?? "",
         }}
       />
     </>
