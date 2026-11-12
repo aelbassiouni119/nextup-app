@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { formatDay, formatWhen } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { getMe, getMyGroups } from "@/server/data/group";
+import { AccountControls } from "./account-controls";
 import { Passkeys } from "./passkeys";
 import { ProfileForm } from "./profile-form";
 import { SignOutButton } from "./sign-out-button";
@@ -79,6 +80,8 @@ export default async function ProfilePage() {
       </Link>
 
       <Passkeys passkeys={passkeys} pending={pendingDevice} />
+
+      <AccountControls email={me.email} />
 
       <div className="mt-8">
         <SignOutButton />
