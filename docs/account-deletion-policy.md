@@ -21,7 +21,8 @@ Transfer ownership to someone else (Group → Members), or remove the other memb
 - Your votes, your absence requests and their reasons, your notifications and notification
   settings, your push devices, and the devices that could open hidden galleries.
 - Ideas you saved stay in the group's ideas bank without your name.
-- A group in which you were the only member is deleted completely, including its photos' records.
+- A group in which you were the only member is deleted completely, including its photos
+  (normal and hidden).
 
 ## What stays, and why
 

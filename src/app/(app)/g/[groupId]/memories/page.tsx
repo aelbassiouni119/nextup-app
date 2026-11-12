@@ -16,6 +16,7 @@ export default async function MemoriesPage({ params, searchParams }: PageProps<"
   const { group, members } = await getGroupContext(groupId);
   const base = `/g/${group.id}/memories`;
   const supabase = await createClient();
+  const thisYear = Number(zonedParts(new Date(), group.timezone).date.slice(0, 4));
   const [all, { data: recapYears }] = await Promise.all([
     listMemories(group.id),
     supabase.rpc("recap_years", { p_group: group.id }),
@@ -56,7 +57,10 @@ export default async function MemoriesPage({ params, searchParams }: PageProps<"
           <li key={recapYear}>
             <Link href={`/g/${group.id}/recap/${recapYear}`} className="flex min-h-14 items-center gap-3 px-5 py-3 active:bg-muted">
               <PartyPopper className="size-5 text-muted-foreground" aria-hidden />
-              <span className="flex-1 text-[16px] font-medium">Your {recapYear} recap</span>
+              <span className="flex-1 text-[16px] font-medium">
+                {/* The running year's recap is not finished yet. */}
+                {recapYear === thisYear ? `${recapYear} so far` : `Your ${recapYear} recap`}
+              </span>
               <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
             </Link>
           </li>

@@ -210,6 +210,9 @@ test("only real push services are accepted as a device address", async () => {
     "https://evil.example/fcm.googleapis.com",
     "https://fcm.googleapis.com.evil.example/x",
     "https://localhost/x",
+    "https://fcm.googleapis.com@evil.example/x",
+    "https://fcm.googleapis.com:8443/x",
+    "https://FCM.googleapis.com.evil.example/x",
   ]) {
     await expectError(save(endpoint), "invalid_input");
   }
@@ -318,4 +321,27 @@ test("the every-minute trigger also fires when only a photo move needs finishing
   await admin.from("media_assets").update({ hidden: true }).eq("id", id); // row says hidden, files not moved
   const [{ wanted }] = await sql`select public.delivery_wanted() as wanted`;
   expect(wanted).toBe(true);
+});
+
+test("a notification that cannot be marked as sent does not stop the others", async () => {
+  await subscribe(user, "phone");
+  await subscribe(g.users[2], "phone");
+  await notify(user, "proposal_submitted", "stuck");
+  await notify(g.users[2], "proposal_submitted", "fine");
+  await sql`
+    create function public.test_fail_settle() returns trigger language plpgsql as $$
+    begin
+      if new.pushed_at is not null and new.dedupe_key = 'stuck' then raise exception 'boom'; end if;
+      return new;
+    end $$`;
+  await sql`create trigger test_fail_settle before update on public.notifications for each row execute function public.test_fail_settle()`;
+  try {
+    const { send } = recorder();
+    expect(await deliverPending(send)).toMatchObject({ sent: 1, failed: 1 });
+  } finally {
+    await sql`drop trigger test_fail_settle on public.notifications`;
+    await sql`drop function public.test_fail_settle()`;
+  }
+  const [row] = await sql`select pushed_at from public.notifications where dedupe_key = 'fine'`;
+  expect(row.pushed_at).not.toBeNull();
 });

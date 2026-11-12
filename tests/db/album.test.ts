@@ -34,6 +34,9 @@ test("only links to iCloud over https are accepted", async () => {
     "https://evil.example/www.icloud.com",
     "https://www.icloud.com.evil.example/sharedalbum",
     "https://notICloud.com/album",
+    "https://icloud.com@evil.example/album",
+    "https://www.icloud.com:8443/album",
+    "https://www.icloud.com/album\nhttps://evil.example",
     "icloud album",
     `https://www.icloud.com/${"x".repeat(500)}`,
   ]) {

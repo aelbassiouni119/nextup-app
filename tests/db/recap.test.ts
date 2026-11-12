@@ -154,3 +154,48 @@ test("the recap is announced once, in January, only to groups that have one", as
   await runJobsAt("2027-01-03T08:05:00Z");
   expect(await notificationsOf(empty.users[1], "recap_available")).toEqual([]);
 });
+
+// --- Review hardening ----------------------------------------------------------------------
+
+test("photographer and idea machine go to whoever did most, shared on a tie", async () => {
+  const event = await seedEvent({ title: "One", at: "2026-02-07T18:00:00Z", organizer: a, attended: [a, b] });
+  for (const who of [b, b, c, c, d]) await insertAsset(g.group, who, { event });
+  await sql`update public.media_assets set created_at = '2026-02-08T10:00:00Z'`;
+  for (const [who, title] of [[a, "Idea 1"], [a, "Idea 2"], [b, "Idea 3"]] as const) {
+    await who.client.rpc("save_idea", { p_group: g.group, p_idea: null, p_fields: { title } });
+  }
+  await sql`update public.activity_ideas set created_at = '2026-05-01T10:00:00Z'`;
+
+  const data = await recap(a, 2026);
+  const award = (key: string) => data.awards.find((w: { key: string }) => w.key === key);
+  expect([...award("photographer").user_ids].sort()).toEqual([b.id, c.id].sort());
+  expect(award("photographer").value).toBe(2);
+  expect(award("idea_machine")).toMatchObject({ user_ids: [a.id], value: 2 });
+});
+
+test("highlights are at most six photos spread over the year; the most photographed activities come first", async () => {
+  const early = await seedEvent({ title: "Early", at: "2026-01-10T18:00:00Z", organizer: a, attended: [a, b] });
+  const mid = await seedEvent({ title: "Mid", at: "2026-06-10T18:00:00Z", organizer: a, attended: [a, b, c] });
+  const late = await seedEvent({ title: "Late", at: "2026-11-10T18:00:00Z", organizer: a, attended: [a] });
+  await seedEvent({ title: "Bare", at: "2026-12-01T18:00:00Z", organizer: a, attended: [a, b, c, d] });
+  const dates: Record<string, string> = {};
+  for (let i = 0; i < 8; i++) dates[(await insertAsset(g.group, b, { event: early })).id] = `2026-01-${11 + i}T10:00:00Z`;
+  for (let i = 0; i < 3; i++) dates[(await insertAsset(g.group, b, { event: mid })).id] = `2026-06-${11 + i}T10:00:00Z`;
+  dates[(await insertAsset(g.group, b, { event: late })).id] = "2026-11-11T10:00:00Z";
+  for (const [id, at] of Object.entries(dates)) await sql`update public.media_assets set created_at = ${at} where id = ${id}`;
+
+  const data = await recap(a, 2026);
+  expect(data.highlights).toHaveLength(6);
+  const months = new Set(data.highlights.map((h: { asset_id: string }) => dates[h.asset_id].slice(5, 7)));
+  expect(months.size).toBeGreaterThan(1); // not all from the first evening
+  expect(data.memorable.map((m: { title: string }) => m.title)).toEqual(["Early", "Mid", "Late"]);
+});
+
+test("recap years lists every year with a finished activity, newest first, to members only", async () => {
+  await seedEvent({ title: "Old", at: "2024-03-01T18:00:00Z", organizer: a, attended: [a] });
+  await seedEvent({ title: "New", at: "2026-03-01T18:00:00Z", organizer: a, attended: [a] });
+  await seedEvent({ title: "Cancelled", at: "2025-03-01T18:00:00Z", organizer: a, status: "cancelled" });
+  expect((await a.client.rpc("recap_years", { p_group: g.group })).data).toEqual([2026, 2024]);
+  const outsider = await createUser("outsider-years@test.dev");
+  await expectError(outsider.client.rpc("recap_years", { p_group: g.group }), "forbidden");
+});

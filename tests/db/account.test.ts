@@ -1,4 +1,6 @@
+import sharp from "sharp";
 import { beforeEach, expect, test } from "vitest";
+import { setHidden, storePhoto } from "@/server/media/store";
 import { deleteAccount } from "@/server/account/delete";
 import { exportAccount } from "@/server/account/export";
 import { insertGroup, insertMember } from "./fixtures";
@@ -94,4 +96,30 @@ test("a group whose only member deletes their account disappears with them", asy
 
 test("clients cannot call the account-removal helper", async () => {
   expect((await member.client.rpc("remove_from_all_groups", { p_user: member.id })).error).not.toBeNull();
+});
+
+// --- Review hardening ----------------------------------------------------------------------
+
+test("a deleted solo group leaves no photo files behind, hidden ones included", async () => {
+  const loner = await createUser("loner-photos@test.dev");
+  const solo = await insertGroup("Solo", loner);
+  const bytes = await sharp({ create: { width: 300, height: 200, channels: 3, background: "#789" } }).jpeg().toBuffer();
+  await storePhoto({ groupId: solo, userId: loner.id, bytes });
+  const hidden = await storePhoto({ groupId: solo, userId: loner.id, bytes });
+  await setHidden(hidden, true);
+  expect((await admin.storage.from("media").list(solo)).data).toHaveLength(1);
+  expect((await admin.storage.from("vault").list(solo)).data).toHaveLength(1);
+
+  await deleteAccount(loner.id);
+
+  expect((await admin.storage.from("media").list(solo)).data).toEqual([]);
+  expect((await admin.storage.from("vault").list(solo)).data).toEqual([]);
+});
+
+test("the export is complete even with more rows than one page", async () => {
+  await sql`
+    insert into public.notifications (user_id, group_id, kind, title, body, link, dedupe_key)
+    select ${member.id}, ${g.group}, 'vote_reminder', 't', 'b', '/', 'bulk-' || n from generate_series(1, 1100) n`;
+  const data = await exportAccount(member.id);
+  expect(data.notifications.filter((n) => n.kind === "vote_reminder")).toHaveLength(1100);
 });
