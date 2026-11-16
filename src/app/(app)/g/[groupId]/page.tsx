@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/empty-state";
 import { BallotBar } from "@/components/loop/ballot-bar";
 import { OrganizerCard } from "@/components/loop/organizer-card";
 import { RpcButton } from "@/components/loop/rpc-button";
+import { VoteButtons } from "@/components/loop/vote-buttons";
 import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { formatCountdown, formatDay, formatWhen } from "@/lib/format";
@@ -13,6 +14,7 @@ import { loopStateOf } from "@/lib/loop-types";
 import { canManage } from "@/lib/types";
 import { getGroupContext } from "@/server/data/group";
 import { getMySuspension, getNextEvent, getNow, getOpenEarlierRounds, getWeek } from "@/server/data/loop";
+import { listMemories } from "@/server/data/media";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -68,12 +70,14 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
     );
   }
 
-  const [now, week, next, suspendedUntil] = await Promise.all([
+  const [now, week, next, suspendedUntil, memories] = await Promise.all([
     getNow(),
     getWeek(group.id, me.id),
     getNextEvent(group.id),
     getMySuspension(group.id, me.id),
+    listMemories(group.id),
   ]);
+  const recent = memories.slice(0, 3);
   const { round, current, ballot, volunteers, draft } = week;
   const earlier = await getOpenEarlierRounds(group.id, round?.id);
   const state = loopStateOf(round, true);
@@ -183,9 +187,15 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
                 <BallotBar ballot={ballot} />
               </div>
               <p className="mt-2 text-sm text-muted-foreground">Closes {until(ballot.closesAt)}.</p>
-              <Link href={`${base}/week`} className={`${primaryLink} mt-4`}>
-                {ballot.canVote && ballot.myVote === null ? "Vote" : "See the vote"}
-              </Link>
+              {ballot.canVote ? (
+                <div className="mt-4">
+                  <VoteButtons ballotId={ballot.id} myVote={ballot.myVote} yesLabel="Yes" noLabel="No" />
+                </div>
+              ) : (
+                <Link href={`${base}/week`} className={`${primaryLink} mt-4`}>
+                  See the vote
+                </Link>
+              )}
             </>
           )}
 
@@ -270,6 +280,38 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
             {next.pendingAbsences > 0 && ` · ${next.pendingAbsences} asking to skip`}
           </p>
         </Link>
+      )}
+
+      {recent.length > 0 && (
+        <section aria-labelledby="recent-memories" className="mt-8 mb-6">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 id="recent-memories" className="text-xl font-semibold tracking-tight">
+              Recent memories
+            </h2>
+            <Link href={`${base}/memories`} className="flex h-11 items-center gap-0.5 text-[15px] font-medium text-primary">
+              All
+              <ChevronRight className="size-4" aria-hidden />
+            </Link>
+          </div>
+          <ul className="grid grid-cols-3 gap-3">
+            {recent.map((memory) => (
+              <li key={memory.eventId} className="min-w-0">
+                <Link href={`${base}/memories/${memory.eventId}`} className="block active:opacity-90">
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-muted">
+                    {memory.coverUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived link
+                      <img src={memory.coverUrl} alt="" className="size-full object-cover" loading="lazy" />
+                    )}
+                    <span className="absolute bottom-2 left-2 rounded-md bg-card/90 px-1.5 py-0.5 text-xs font-medium">
+                      {formatDay(new Date(memory.startsAt), group.timezone)}
+                    </span>
+                  </div>
+                  <p className="mt-2 line-clamp-2 text-[15px] leading-snug font-semibold">{memory.title}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <Link

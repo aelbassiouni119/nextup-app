@@ -46,7 +46,7 @@ export function VoteButtons({ ballotId, myVote, yesLabel = "Yes", noLabel = "No"
           disabled={pending}
           aria-pressed={choice === true}
           onClick={() => vote(true)}
-          className={cn(base, choice === true ? "border-success bg-success text-white" : "border-input bg-card")}
+          className={cn(base, choice === true ? "border-success bg-success text-background" : "border-input bg-card")}
         >
           <Check className="size-5" aria-hidden />
           {yesLabel}
@@ -56,7 +56,7 @@ export function VoteButtons({ ballotId, myVote, yesLabel = "Yes", noLabel = "No"
           disabled={pending}
           aria-pressed={choice === false}
           onClick={() => vote(false)}
-          className={cn(base, choice === false ? "border-destructive bg-destructive text-white" : "border-input bg-card")}
+          className={cn(base, choice === false ? "border-destructive bg-destructive text-background" : "border-input bg-card")}
         >
           <X className="size-5" aria-hidden />
           {noLabel}

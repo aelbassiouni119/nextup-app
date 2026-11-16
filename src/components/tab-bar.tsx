@@ -13,7 +13,10 @@ const TABS: { label: string; segment: string; icon: LucideIcon }[] = [
   { label: "Group", segment: "/group", icon: Users },
 ];
 
-/** Bottom tab bar on phones; a left rail from 900px up. */
+/**
+ * A floating dark capsule with five icons on phones (names stay available to screen
+ * readers); a left rail with labels from 900px up.
+ */
 export function TabBar({ groupId }: { groupId: string }) {
   const pathname = usePathname();
   const base = `/g/${groupId}`;
@@ -22,12 +25,16 @@ export function TabBar({ groupId }: { groupId: string }) {
     <nav
       aria-label="Main"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 backdrop-blur-xl",
-        "pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]",
-        "min-[900px]:inset-y-0 min-[900px]:right-auto min-[900px]:w-56 min-[900px]:border-t-0 min-[900px]:border-r min-[900px]:px-3 min-[900px]:pt-20",
+        "fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 px-4",
+        "min-[900px]:inset-y-0 min-[900px]:right-auto min-[900px]:bottom-0 min-[900px]:w-56 min-[900px]:border-r min-[900px]:bg-background min-[900px]:px-3 min-[900px]:pt-20",
       )}
     >
-      <ul className="mx-auto flex max-w-lg min-[900px]:flex-col min-[900px]:gap-1">
+      <ul
+        className={cn(
+          "mx-auto flex max-w-md items-center gap-1 rounded-full bg-nav p-1.5 shadow-lg shadow-black/15",
+          "min-[900px]:max-w-none min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:rounded-none min-[900px]:bg-transparent min-[900px]:p-0 min-[900px]:shadow-none",
+        )}
+      >
         {TABS.map(({ label, segment, icon: Icon }) => {
           const href = base + segment;
           const active = segment === "" ? pathname === base : pathname.startsWith(href);
@@ -37,15 +44,15 @@ export function TabBar({ groupId }: { groupId: string }) {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors",
-                  "min-[900px]:h-11 min-[900px]:flex-row min-[900px]:justify-start min-[900px]:gap-3 min-[900px]:rounded-xl min-[900px]:px-3 min-[900px]:text-[15px]",
+                  "flex h-12 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-3 focus-visible:ring-citrus",
+                  "min-[900px]:h-11 min-[900px]:justify-start min-[900px]:gap-3 min-[900px]:rounded-xl min-[900px]:px-3 min-[900px]:text-[15px] min-[900px]:font-medium",
                   active
-                    ? "text-primary min-[900px]:bg-muted"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "bg-nav-foreground/15 text-nav-foreground min-[900px]:bg-muted min-[900px]:text-primary"
+                    : "text-nav-foreground/65 hover:text-nav-foreground min-[900px]:text-muted-foreground min-[900px]:hover:text-foreground",
                 )}
               >
-                <Icon className="size-6 min-[900px]:size-5" strokeWidth={active ? 2.4 : 2} aria-hidden />
-                {label}
+                <Icon className="size-6 min-[900px]:size-5" strokeWidth={active ? 2.3 : 1.9} aria-hidden />
+                <span className="sr-only min-[900px]:not-sr-only">{label}</span>
               </Link>
             </li>
           );

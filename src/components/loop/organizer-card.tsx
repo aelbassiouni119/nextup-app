@@ -14,7 +14,7 @@ export function OrganizerCard({ organizer, replaced, isMe }: Props) {
   return (
     <section
       aria-label="This week's organizer"
-      className="mb-4 flex animate-in items-center gap-4 rounded-card bg-primary p-5 text-primary-foreground duration-500 fade-in zoom-in-95"
+      className="mb-4 flex animate-in items-center gap-4 rounded-card bg-primary p-6 text-primary-foreground duration-500 fade-in zoom-in-95"
     >
       {organizer ? (
         <Avatar
@@ -22,7 +22,7 @@ export function OrganizerCard({ organizer, replaced, isMe }: Props) {
           id={organizer.profile.id}
           url={organizer.avatarUrl}
           size={72}
-          className="ring-4 ring-primary-foreground/25"
+          className="ring-4 ring-citrus/60"
         />
       ) : (
         <span className="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-primary-foreground/15">
@@ -30,7 +30,10 @@ export function OrganizerCard({ organizer, replaced, isMe }: Props) {
         </span>
       )}
       <div className="min-w-0">
-        <p className="text-sm font-medium opacity-80">This week</p>
+        <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.08em] uppercase opacity-80">
+          <span className="size-1.5 rounded-full bg-citrus" aria-hidden />
+          This week&apos;s organizer
+        </p>
         <p className="truncate text-[26px] leading-tight font-bold tracking-tight">
           {organizer ? (isMe ? "You" : organizer.profile.display_name) : "Nobody yet"}
         </p>

@@ -2,7 +2,8 @@
 // Run with: node scripts/make-icons.mjs
 import sharp from "sharp";
 
-const ACCENT = "#d24a22";
+const ACCENT = "#173f35";
+const CITRUS = "#e6eead";
 
 /** `inset` is the fraction of the canvas the mark occupies (maskable icons need a safe zone). */
 function svg(size, inset, rounded) {
@@ -14,7 +15,7 @@ function svg(size, inset, rounded) {
     <g transform="translate(${offset} ${offset}) scale(${scale})" fill="none" stroke="#fff"
        stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
       <path d="M26 28 L48 50 L26 72"/>
-      <path d="M54 28 L76 50 L54 72"/>
+      <path d="M54 28 L76 50 L54 72" stroke="${CITRUS}"/>
     </g>
   </svg>`;
 }

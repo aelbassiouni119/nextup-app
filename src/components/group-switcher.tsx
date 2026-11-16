@@ -20,7 +20,7 @@ export function GroupSwitcher({ current, groups }: Props) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Current group: ${current.name}. Switch group`}
-        className="-ml-2 flex h-11 max-w-[70vw] items-center gap-1.5 rounded-xl px-2 text-[17px] font-semibold tracking-tight outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="-ml-1.5 flex h-10 min-w-0 items-center gap-1.5 rounded-xl px-2 text-[17px] font-semibold tracking-tight outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="truncate">{current.name}</span>
         <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
