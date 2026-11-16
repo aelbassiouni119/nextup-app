@@ -8,8 +8,9 @@ import { ProposalForm } from "./proposal-form";
 
 export const metadata: Metadata = { title: "Propose an activity" };
 
-export default async function ProposePage({ params }: PageProps<"/g/[groupId]/propose">) {
+export default async function ProposePage({ params, searchParams }: PageProps<"/g/[groupId]/propose">) {
   const { groupId } = await params;
+  const fromIdea = (await searchParams).from === "idea";
   const { me, group } = await getGroupContext(groupId);
   const [now, week] = await Promise.all([getNow(), getWeek(group.id, me.id)]);
   const { round, draft } = week;
@@ -35,6 +36,8 @@ export default async function ProposePage({ params }: PageProps<"/g/[groupId]/pr
       <ProposalForm
         groupId={group.id}
         roundId={round.id}
+        userId={me.id}
+        discardLocal={fromIdea}
         timezone={group.timezone}
         initial={{
           title: draft?.title ?? "",

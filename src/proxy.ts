@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isForeignOrigin } from "@/lib/same-origin";
 
 /** Paths that can be opened without being signed in. */
 // `/api/v1/jobs/` is called by the database scheduler and checks its own shared secret.
@@ -14,6 +15,14 @@ function isPublic(pathname: string): boolean {
  * This is a convenience redirect only: the database enforces who can read what.
  */
 export async function proxy(request: NextRequest) {
+  // Another site must not be able to change anything with the visitor's session.
+  if (
+    request.nextUrl.pathname.startsWith("/api/") &&
+    isForeignOrigin(request.method, request.headers.get("origin"), request.headers.get("host"))
+  ) {
+    return NextResponse.json({ error: "forbidden_origin" }, { status: 403 });
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

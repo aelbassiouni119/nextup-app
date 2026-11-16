@@ -53,7 +53,8 @@ export function IdeaActions({ groupId, currency, idea, likes, liked, canEdit, us
       setBusy(false);
       return setError(messageFor(rpcError.message));
     }
-    router.push(`/g/${groupId}/propose`);
+    // Tells the form to drop anything typed there earlier: the idea replaces it.
+    router.push(`/g/${groupId}/propose?from=idea`);
   }
 
   async function remove() {

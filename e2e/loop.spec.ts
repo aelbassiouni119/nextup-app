@@ -104,6 +104,7 @@ test("ten friends: rotation, volunteer, proposal, vote, absence, attendance, nex
   await volunteerPage.getByLabel("Date").fill("2027-01-16");
   await volunteerPage.getByLabel("Starts").fill("19:00");
   await volunteerPage.getByLabel("Where").fill("Kartbahn, Hardstrasse 1, Zürich");
+  await volunteerPage.getByRole("button", { name: "More details" }).click();
   await volunteerPage.getByLabel("Booking or event link (optional)").fill("https://example.com/booking");
   await volunteerPage.getByLabel("Cost per person").fill("35");
   await volunteerPage.getByLabel("Currency").selectOption("EUR");

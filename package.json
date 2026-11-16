@@ -14,7 +14,8 @@
     "env:local": "bash scripts/dev-env.sh",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "push:setup": "tsx scripts/push-setup.ts",
-    "dev:phone": "bash scripts/dev-phone.sh"
+    "dev:phone": "bash scripts/dev-phone.sh",
+    "preflight": "node scripts/preflight.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

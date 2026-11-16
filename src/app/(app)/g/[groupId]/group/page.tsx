@@ -1,3 +1,5 @@
+import { DevMemberSwitch } from "@/components/dev-member-switch";
+import { devCodesEnabled } from "@/server/auth/dev-code";
 import { ChartNoAxesColumn, ChevronRight, Flag, ListChecks, Mail, RefreshCw, Settings, Users, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -23,7 +25,7 @@ function Row({ href, icon: Icon, label, detail }: { href: string; icon: LucideIc
 
 export default async function GroupPage({ params }: PageProps<"/g/[groupId]/group">) {
   const { groupId } = await params;
-  const { group, role, members } = await getGroupContext(groupId);
+  const { me, group, role, members } = await getGroupContext(groupId);
   const base = `/g/${group.id}/group`;
   const created = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: group.timezone }).format(
     new Date(group.created_at),
@@ -56,6 +58,13 @@ export default async function GroupPage({ params }: PageProps<"/g/[groupId]/grou
           </div>
         ))}
       </dl>
+
+      {devCodesEnabled() && (
+        <DevMemberSwitch
+          currentEmail={me.email}
+          members={members.map((m) => ({ name: m.profile.display_name, email: m.profile.email }))}
+        />
+      )}
 
       <LeaveGroupButton
         groupId={group.id}

@@ -20,4 +20,6 @@ export NEXT_PUBLIC_APP_URL="http://$IP:3210"
 echo
 echo "  On your phone, open:  http://$IP:3210"
 echo
+# Or scan this with the phone camera.
+node -e 'require("qrcode").toString(process.argv[1], { type: "terminal", small: true }, (error, code) => console.log(error ? "" : code))' "http://$IP:3210" || true
 exec npx next dev --port 3210 --hostname 0.0.0.0
