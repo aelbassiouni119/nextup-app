@@ -1,9 +1,9 @@
-- **Standing:** all five phases on `main`; restyle and borrowed ideas from `~/next-up` on branch `restyle` (not merged). Local only, on GitHub (private).
+- **Standing:** everything (five phases, new look, demo data, plainer wording) is on `main`; local only, private repo on GitHub (not pushed since the restyle). See `HANDOFF.md`.
 - **Done recently:**
   - `restyle`: ivory/pine palette, floating tab bar, theme switch, votes + recent memories on Home, proposal form with "More details" and on-device autosave, cross-site request check, local member switch, `npm run preflight`
   - `unslop-copy`: plainer wording (old wording tagged `before-unslop`); `dev-phone-login`: code-free local sign-in, `npm run dev:phone`, rich demo data
 - **Next:**
-  - Owner's verdict on the new look, then merge `restyle` (contains the two branches above) into `main`
+  - Owner accepted the new look on 2026-11-16; build on `main` from here
   - Find out why WebKit browser tests cannot click (also fails on old commits; Chromium fine)
   - Hosted Supabase + Vercel; pick the final domain first
 - **Blocked / needs the user:**
