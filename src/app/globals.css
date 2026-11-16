@@ -11,6 +11,8 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-card: 18px;
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --color-citrus: var(--citrus);
   --color-citrus-foreground: var(--citrus-foreground);
   --color-nav: var(--nav);
@@ -77,6 +79,8 @@
   --muted-foreground: #5d675a;
   --accent: #edf1e8;
   --accent-foreground: #24372f;
+  --brand: #173f35;
+  --brand-foreground: #f7f8f2;
   --citrus: #e6eead;
   --citrus-foreground: #2c3a12;
   --nav: #1f2b26;
@@ -118,6 +122,8 @@
   --muted-foreground: #acb8aa;
   --accent: #293a2d;
   --accent-foreground: #edf1e9;
+  --brand: #1f4d3f;
+  --brand-foreground: #edf1e9;
   --citrus: #dce9a5;
   --citrus-foreground: #232f0f;
   --nav: #26372e;
@@ -160,7 +166,9 @@
     --muted-foreground: #acb8aa;
     --accent: #293a2d;
     --accent-foreground: #edf1e9;
-    --citrus: #dce9a5;
+    --brand: #1f4d3f;
+  --brand-foreground: #edf1e9;
+  --citrus: #dce9a5;
     --citrus-foreground: #232f0f;
     --nav: #26372e;
     --nav-foreground: #f1f4ea;

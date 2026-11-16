@@ -14,7 +14,7 @@ export function OrganizerCard({ organizer, replaced, isMe }: Props) {
   return (
     <section
       aria-label="This week's organizer"
-      className="mb-4 flex animate-in items-center gap-4 rounded-card bg-primary p-6 text-primary-foreground duration-500 fade-in zoom-in-95"
+      className="mb-4 flex animate-in items-center gap-4 rounded-card bg-brand p-6 text-brand-foreground duration-500 fade-in zoom-in-95"
     >
       {organizer ? (
         <Avatar
@@ -25,7 +25,7 @@ export function OrganizerCard({ organizer, replaced, isMe }: Props) {
           className="ring-4 ring-citrus/60"
         />
       ) : (
-        <span className="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-primary-foreground/15">
+        <span className="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-brand-foreground/15">
           <UserRoundSearch className="size-8" aria-hidden />
         </span>
       )}

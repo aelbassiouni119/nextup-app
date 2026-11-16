@@ -1,12 +1,12 @@
-- **Standing:** all five phases built and merged into `main`; local only, nothing deployed. Owner is looking at it for the first time.
+- **Standing:** all five phases on `main`; restyle and borrowed ideas from `~/next-up` on branch `restyle` (not merged). Local only, on GitHub (private).
 - **Done recently:**
-  - Branch `dev-phone-login` (not merged): "Sign in without a code" in local dev, `npm run dev:phone` for a phone on the same Wi-Fi
-  - Demo group via `npm run seed:demo` (sign in as mara@demo.nextup.test)
+  - `restyle`: ivory/pine palette, floating tab bar, theme switch, votes + recent memories on Home, proposal form with "More details" and on-device autosave, cross-site request check, local member switch, `npm run preflight`
+  - `unslop-copy`: plainer wording (old wording tagged `before-unslop`); `dev-phone-login`: code-free local sign-in, `npm run dev:phone`, rich demo data
 - **Next:**
-  - Owner's feedback on look and flow
-  - Hosted Supabase + Vercel (needed for passkeys, push, camera on a real phone); pick the final domain first
-  - Deferred minors in `docs/superpowers/plans/*-ledger.md`
+  - Owner's verdict on the new look, then merge `restyle` (contains the two branches above) into `main`
+  - Find out why WebKit browser tests cannot click (also fails on old commits; Chromium fine)
+  - Hosted Supabase + Vercel; pick the final domain first
 - **Blocked / needs the user:**
   - Decision: 24 h wait for a member's first passkey (recommended yes)
-  - Stuck process PID 26583 (`kill -9 26583`)
-  - Never touch `~/next-up`; never kill by port
+  - Stuck process PID 26583 (`kill -9 26583`), machine load ~15
+  - Never modify `~/next-up`; never kill by port
