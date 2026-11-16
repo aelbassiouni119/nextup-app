@@ -150,8 +150,8 @@ export function VaultGate({ groupId }: { groupId: string }) {
         <>
           <h2 className="text-xl font-semibold tracking-tight">Add this device</h2>
           <p className="mt-1 max-w-xs text-[15px] text-muted-foreground">
-            Another device already opens your hidden galleries. Ask to add this one: approve it there (Profile),
-            or wait 24 hours.
+            Another device already opens your hidden galleries. Ask to add this one. Then approve it
+            on that device under Profile, or wait 24 hours.
           </p>
           <Button size="lg" className="mt-6 h-12 w-full max-w-xs text-base" onClick={requestThisDevice} disabled={pending}>
             Ask to add this device

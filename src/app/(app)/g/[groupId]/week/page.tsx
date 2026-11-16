@@ -67,7 +67,7 @@ export default async function WeekPage({ params, searchParams }: PageProps<"/g/[
         <EmptyState
           icon={CalendarOff}
           title="No week running yet"
-          body="Once the rotation has started, the first organizer is picked at the start of the following week."
+          body="After the rotation starts, Next Up picks the first organizer at the start of the following week."
         />
       </>
     );
@@ -134,13 +134,13 @@ export default async function WeekPage({ params, searchParams }: PageProps<"/g/[
           <h2 className="text-lg font-semibold tracking-tight">
             {iOrganize
               ? round.attempts > 0
-                ? "Not this one. Time for another idea."
+                ? "The group voted that idea down. Propose another one."
                 : "Your idea is due"
               : `Waiting for ${name(round.organizer_id)}'s idea`}
           </h2>
           <p className="mt-1 text-[15px] text-muted-foreground">
             {formatWhen(new Date(round.proposal_deadline), group.timezone)} ({closes(round.proposal_deadline)}).
-            {iOrganize && !round.claimed && " Missing it pauses your vote for a while."}
+            {iOrganize && !round.claimed && " If you miss it, you can't vote for a while."}
           </p>
           {iOrganize && (
             <Link href={`${base}/propose`} className={buttonVariants({ size: "lg", className: "mt-4 h-12 w-full text-base" })}>
@@ -170,7 +170,7 @@ export default async function WeekPage({ params, searchParams }: PageProps<"/g/[
             {round.miss_reason === "all_rejected"
               ? "None of the ideas got more than half of the group."
               : round.miss_reason === "organizer_failed"
-                ? "No idea was proposed in time and nobody took the week."
+                ? "Nobody proposed an idea in time and nobody took the week."
                 : "Nobody took the week."}
           </p>
         </section>
@@ -209,7 +209,7 @@ export default async function WeekPage({ params, searchParams }: PageProps<"/g/[
             variant="outline"
             confirm={{
               title: "Organize this week instead?",
-              description: "The group votes on it. If it passes, the week is yours, and so is the deadline.",
+              description: "The group votes on it. If it passes, you organize this week and the proposal deadline applies to you.",
               confirmLabel: "Ask the group",
             }}
           >
@@ -264,9 +264,9 @@ export default async function WeekPage({ params, searchParams }: PageProps<"/g/[
 
       {canManage(role) && (awaiting || round.status === "abandoned") && !weekIsOver && (
         <section className="mb-4 rounded-card bg-card p-5">
-          <h2 className="text-lg font-semibold tracking-tight">Admin: set the organizer</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Set the organizer</h2>
           <p className="mt-1 mb-4 text-[15px] text-muted-foreground">
-            For exceptional situations. The change is logged and everyone is told.
+            For exceptional situations. Next Up logs the change and tells everyone.
           </p>
           <SwapForm
             roundId={round.id}

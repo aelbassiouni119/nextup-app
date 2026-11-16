@@ -94,7 +94,7 @@ export default async function IdeasPage({ params, searchParams }: PageProps<"/g/
           title={show === "all" ? "No ideas saved yet" : "Nothing here yet"}
           body={
             show === "all"
-              ? "Saw something fun? Save it here, so nobody has to invent a plan on the spot."
+              ? "Save an activity you'd like to try. The next organizer can use it for their week."
               : "Ideas you favorite or add show up here."
           }
         />

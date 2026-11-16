@@ -33,7 +33,7 @@ export function AlbumForm({ groupId, initial }: { groupId: string; initial: stri
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      <Field id="album-url" label="Album link" hint="In Photos: open the Shared Album, tap the people icon, turn on Public Website, then copy the link.">
+      <Field id="album-url" label="Album link" hint="In Photos, open the Shared Album, tap the people icon, turn on Public Website, then copy the link.">
         <input
           id="album-url"
           type="url"
@@ -46,7 +46,7 @@ export function AlbumForm({ groupId, initial }: { groupId: string; initial: stri
         />
       </Field>
       <p className="px-1 text-sm text-muted-foreground">
-        Next Up can open your album, but cannot read or sync it: Apple offers no way to do that. Photos you move to
+        Next Up can open your album, but cannot read or sync it, because Apple offers no way to do that. Photos you move to
         hidden here stay in the Apple album if they were already added there.
       </p>
       {note && (

@@ -57,7 +57,7 @@ export default async function ReportsPage({ params }: PageProps<"/g/[groupId]/gr
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[16px] font-medium">“{row.reason}”</p>
+                  <p className="text-[16px] font-medium">&quot;{row.reason}&quot;</p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     Asked by {name(row.reporter_id)} on {formatDay(new Date(row.created_at), group.timezone)} · photo by{" "}
                     {name(row.asset?.uploader_id ?? null)}

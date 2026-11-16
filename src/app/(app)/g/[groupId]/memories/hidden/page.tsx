@@ -54,7 +54,7 @@ export default async function HiddenGalleryPage({ params }: PageProps<"/g/[group
           <EmptyState
             icon={Images}
             title="Nothing hidden yet"
-            body="Open a photo in the normal gallery and choose “Move to hidden”."
+            body="Open a photo in the normal gallery and choose Move to hidden."
           />
         ) : (
           <PhotoGallery photos={photos} events={events} />

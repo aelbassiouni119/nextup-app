@@ -8,7 +8,7 @@ import { messageFor } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/browser";
 
 const REFUSALS: Record<string, string> = {
-  checkin_used: "That code was just used. Scan the organizer's screen again: it has a new one.",
+  checkin_used: "That code was just used. Scan the organizer's screen again. It has a new one.",
   checkin_expired: "That code has expired. Scan the organizer's screen again.",
   checkin_invalid: "That code isn't valid. Scan the organizer's screen again.",
   checkin_closed: "Check-in has ended. Ask the organizer to mark you.",

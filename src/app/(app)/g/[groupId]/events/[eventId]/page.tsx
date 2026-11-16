@@ -167,7 +167,7 @@ export default async function EventPage({ params }: PageProps<"/g/[groupId]/even
           <h2 className="mt-1 text-lg font-semibold tracking-tight">
             {a.userId === me.id ? "You asked to skip" : `${name(a.userId)} can't make it`}
           </h2>
-          <p className="mt-1 mb-3 text-[15px] text-muted-foreground">“{a.reason}”</p>
+          <p className="mt-1 mb-3 text-[15px] text-muted-foreground">&quot;{a.reason}&quot;</p>
           <BallotBar ballot={a.ballot!} />
           <p className="mt-2 text-sm text-muted-foreground">
             Closes in {formatCountdown(new Date(a.ballot!.closesAt), now)}.
@@ -241,7 +241,7 @@ export default async function EventPage({ params }: PageProps<"/g/[groupId]/even
               confirm={{
                 title: "Close this event?",
                 description:
-                  "Attendance is finalised. If you marked anyone as attended, everyone still unmarked counts as missed. You can still correct mistakes afterwards.",
+                  "This finalises attendance. If you marked anyone as attended, everyone still unmarked counts as missed. You can still correct mistakes afterwards.",
                 confirmLabel: "Close event",
               }}
             >

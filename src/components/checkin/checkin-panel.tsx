@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/browser";
 type Outcome = { result: "checked_in" | "already" | "excused" | "refused"; reason?: string; title?: string };
 
 const REFUSALS: Record<string, string> = {
-  checkin_used: "That code was just used. Look at the organizer's screen again: it has a new one.",
+  checkin_used: "That code was just used. Look at the organizer's screen again. It has a new one.",
   checkin_expired: "That code has expired. Use the one on the organizer's screen now.",
   checkin_invalid: "That's not the code on the organizer's screen.",
   checkin_closed: "Check-in has ended. Ask the organizer to mark you.",

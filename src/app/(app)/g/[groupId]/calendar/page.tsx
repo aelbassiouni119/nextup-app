@@ -92,7 +92,7 @@ export default async function CalendarPage({ params, searchParams }: PageProps<"
       date: local(p.starts_at),
       time: clock(p.starts_at),
       label: p.title ?? "Proposed activity",
-      detail: "Pending: being voted on",
+      detail: "Pending, the group is voting",
       kind: "pending",
       href: `${base}/week`,
     })),

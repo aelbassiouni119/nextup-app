@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Next Up", template: "%s · Next Up" },
-  description: "A private app for friend groups: every week one of you plans something to do together.",
+  description: "A private app for friend groups. Every week one of you plans something to do together.",
   appleWebApp: { capable: true, title: "Next Up", statusBarStyle: "default" },
   icons: { apple: "/icons/apple-touch-icon.png" },
 };

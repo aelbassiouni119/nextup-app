@@ -40,7 +40,7 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
             missing > 0
               ? `Invite at least 3 people, then an admin can start it. ${missing} more to go.`
               : canManage(role)
-                ? "Everyone's here? Start it, and next Monday the first organizer is picked."
+                ? "Everyone's here? Start it, and Next Up picks the first organizer next Monday."
                 : "Waiting for an admin to start it."
           }
           action={
@@ -55,7 +55,7 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
                 confirm={{
                   title: "Start the weekly rotation?",
                   description:
-                    "From next week on, one member is picked every week and must propose an activity. Missing the deadline costs them their vote for a while.",
+                    "From next week on, Next Up picks one member every week to propose an activity. Whoever misses the deadline can't vote for a while.",
                   confirmLabel: "Start",
                 }}
               >
@@ -121,7 +121,7 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
         <Card>
           <h2 className="text-lg font-semibold tracking-tight">The rotation is on</h2>
           <p className="mt-1 text-[15px] text-muted-foreground">
-            The first organizer is picked at the start of next week.
+            Next Up picks the first organizer at the start of next week.
           </p>
         </Card>
       )}
@@ -136,7 +136,7 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
               <h2 className="mt-1 text-xl font-semibold tracking-tight">
                 {iOrganize
                   ? state === "proposal_rejected"
-                    ? "Not this one. Time for another idea."
+                    ? "The group voted that idea down. Propose another one."
                     : "It's your turn to propose"
                   : `Waiting for ${organizer?.profile.display_name ?? "the organizer"}'s idea`}
               </h2>
@@ -148,7 +148,7 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
                   </Link>
                 ) : weekIsOver ? null : myVolunteerRequest ? (
                   <Link href={`${base}/week`} className={buttonVariants({ variant: "outline", size: "lg", className: "h-12 w-full text-base" })}>
-                    Your request is being voted on
+                    The group is voting on your request
                   </Link>
                 ) : (
                   <RpcButton
@@ -158,7 +158,7 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
                     confirm={{
                       title: "Organize this week instead?",
                       description:
-                        "The group votes on it. If more than half say Yes, the week is yours, and so is the deadline.",
+                        "The group votes on it. If more than half say Yes, you organize this week and the proposal deadline applies to you.",
                       confirmLabel: "Ask the group",
                     }}
                   >
@@ -222,7 +222,7 @@ export default async function GroupHome({ params }: PageProps<"/g/[groupId]">) {
               <h2 className="mt-1 text-xl font-semibold tracking-tight">
                 {round.miss_reason === "all_rejected" ? "No idea got enough votes" : "Nobody proposed anything"}
               </h2>
-              <p className="mt-1 text-[15px] text-muted-foreground">A new organizer is picked next week.</p>
+              <p className="mt-1 text-[15px] text-muted-foreground">Next Up picks a new organizer next week.</p>
             </>
           )}
 

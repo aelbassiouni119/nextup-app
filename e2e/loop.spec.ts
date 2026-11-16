@@ -81,7 +81,7 @@ test("ten friends: rotation, volunteer, proposal, vote, absence, attendance, nex
   await volunteerPage.goto(base);
   await volunteerPage.getByRole("button", { name: "Let me organize this week" }).click();
   await volunteerPage.getByRole("alertdialog").getByRole("button", { name: "Ask the group" }).click();
-  await expect(volunteerPage.getByText("Your request is being voted on")).toBeVisible();
+  await expect(volunteerPage.getByText("The group is voting on your request")).toBeVisible();
 
   const { data: request } = await admin.from("volunteer_requests").select("ballot_id").eq("round_id", first.id).single();
   const yesVoters = friends.filter((f) => f.id !== volunteer.id).slice(0, 4);

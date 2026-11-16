@@ -31,7 +31,7 @@ export function AccountControls({ email }: { email: string }) {
       setPending(false);
       setError(
         payload.error === "owner_required"
-          ? "You own a group that still has other members. Transfer ownership (Group → Members) or remove them first."
+          ? "You own a group that still has other members. Transfer ownership under Group, then Members, or remove them first."
           : "Couldn't delete the account. Try again.",
       );
       return;
@@ -63,7 +63,7 @@ export function AccountControls({ email }: { email: string }) {
             <p className="text-[15px] font-semibold">Delete your account?</p>
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
               <li>You leave every group. A week you were organizing opens for someone else.</li>
-              <li>Your profile, votes, requests, notifications and hidden-gallery devices are removed.</li>
+              <li>Next Up removes your profile, votes, requests, notifications and hidden-gallery devices.</li>
               <li>Photos you uploaded stay in your groups, without your name. Delete them first if you want them gone.</li>
               <li>This can&apos;t be undone. To come back you need a new invitation.</li>
             </ul>

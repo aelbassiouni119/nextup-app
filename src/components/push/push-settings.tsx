@@ -108,10 +108,10 @@ export function PushSettings({ vapidKey, groups, initial, deviceCount }: Props) 
       setNote(
         response.ok
           ? { kind: "ok", text: "Sent. It should arrive in a moment." }
-          : { kind: "error", text: response.status === 429 ? "That's enough tests for now. Try again in a few minutes." : "The test couldn't be sent." },
+          : { kind: "error", text: response.status === 429 ? "You've sent several tests. Try again in a few minutes." : "Couldn't send the test." },
       );
     } catch {
-      setNote({ kind: "error", text: "The test couldn't be sent. Check your connection." });
+      setNote({ kind: "error", text: "Couldn't send the test. Check your connection." });
     } finally {
       setBusy(false);
     }
@@ -146,8 +146,8 @@ export function PushSettings({ vapidKey, groups, initial, deviceCount }: Props) 
     unsupported: "This browser can't receive push notifications.",
     needs_install: "On iPhone, add Next Up to your Home Screen first (steps below).",
     blocked: "Notifications are blocked for this site. Allow them in your phone's or browser's settings, then come back.",
-    off: "Off on this device.",
-    on: "On for this device.",
+    off: "Notifications are off on this device.",
+    on: "Notifications are on for this device.",
   };
 
   return (
@@ -248,7 +248,7 @@ export function PushSettings({ vapidKey, groups, initial, deviceCount }: Props) 
 export function InstallGuide() {
   const steps = [
     ["Open Next Up in Safari", "Push on iPhone only works from Safari's Home Screen apps."],
-    ["Tap Share, then “Add to Home Screen”", "The Share button is the square with an arrow at the bottom of Safari."],
+    ["Tap Share, then Add to Home Screen", "The Share button is the square with an arrow at the bottom of Safari."],
     ["Open Next Up from your Home Screen", "It opens like an app, without Safari's bars. Sign in there."],
     ["Come back to this screen and turn on notifications", "iPhone will ask once whether to allow them."],
   ];

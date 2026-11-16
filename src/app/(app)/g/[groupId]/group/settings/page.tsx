@@ -66,7 +66,7 @@ export default async function SettingsPage({ params }: PageProps<"/g/[groupId]/g
           <p className="mb-4 text-[15px] text-muted-foreground">
             {members.length < 3
               ? `The rotation needs at least 3 members. You have ${members.length}.`
-              : "Not started yet. Once started, the first organizer is picked at the start of next week."}
+              : "Not started yet. After you start it, Next Up picks the first organizer at the start of next week."}
           </p>
           <RpcButton
             fn="start_loop"
@@ -75,7 +75,7 @@ export default async function SettingsPage({ params }: PageProps<"/g/[groupId]/g
             confirm={{
               title: "Start the weekly rotation?",
               description:
-                "From next week on, one member is picked every week and must propose an activity. Missing the deadline costs them their vote for a while.",
+                "From next week on, Next Up picks one member every week to propose an activity. Whoever misses the deadline can't vote for a while.",
               confirmLabel: "Start",
             }}
           >

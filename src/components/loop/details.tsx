@@ -48,7 +48,7 @@ export function ActivityDetails({ activity, timezone }: { activity: Activity; ti
         {activity.starts_at && (
           <Row icon={<CalendarClock className="size-5" aria-hidden />}>
             <span className="font-medium">{formatWhen(new Date(activity.starts_at), timezone)}</span>
-            {activity.ends_at && <> – {formatTime(new Date(activity.ends_at), timezone)}</>}
+            {activity.ends_at && <> to {formatTime(new Date(activity.ends_at), timezone)}</>}
           </Row>
         )}
         {activity.location && (

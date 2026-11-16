@@ -261,7 +261,7 @@ export function PhotoGallery({ photos, events }: Props) {
             {sheet === "report" && (
               <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void report(); }}>
                 <label htmlFor="photo-report" className="block text-[16px] font-semibold">Why should it be removed?</label>
-                <p className="text-sm text-muted-foreground">The group&apos;s owner and admins are told.</p>
+                <p className="text-sm text-muted-foreground">Next Up tells the group&apos;s owner and admins.</p>
                 <textarea id="photo-report" className={`${controlClass} h-24 resize-none py-3`} value={text} onChange={(e) => setText(e.target.value)} maxLength={280} autoFocus />
                 <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={pending || !text.trim()}>Send</Button>
               </form>
@@ -270,7 +270,7 @@ export function PhotoGallery({ photos, events }: Props) {
             {sheet === "delete" && (
               <div className="space-y-3">
                 <p className="text-[16px] font-semibold">Delete this photo for everyone?</p>
-                <p className="text-sm text-muted-foreground">This can&apos;t be undone. Copies people already downloaded are not affected.</p>
+                <p className="text-sm text-muted-foreground">This can&apos;t be undone. People keep the copies they already downloaded.</p>
                 <Button variant="destructive" size="lg" className="h-12 w-full text-base" disabled={pending} onClick={remove}>
                   Delete photo
                 </Button>

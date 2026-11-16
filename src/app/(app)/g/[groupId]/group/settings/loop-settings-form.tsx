@@ -105,7 +105,7 @@ export function LoopSettingsForm({ groupId, initial }: { groupId: string; initia
       <Field id="resubmitHours" label="Hours for a new idea after a rejection">
         {hours("resubmitHours", 72)}
       </Field>
-      <Field id="suspensionDays" label="Missed proposal: no voting for" hint="Applies to the organizer who misses the deadline.">
+      <Field id="suspensionDays" label="No voting after a missed proposal, for" hint="Applies to the organizer who misses the deadline.">
         <select
           id="suspensionDays"
           className={controlClass}

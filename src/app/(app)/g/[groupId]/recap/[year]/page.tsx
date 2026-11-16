@@ -28,7 +28,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 
 const AWARDS: Record<string, { title: string; detail: (value: number) => string }> = {
   planner: { title: "Adventure Planner", detail: (n) => `organized ${n} ${n === 1 ? "activity" : "activities"}` },
-  always_there: { title: "Always There", detail: () => "came to every single one" },
+  always_there: { title: "Always There", detail: () => "came to every one" },
   photographer: { title: "Photographer", detail: (n) => `added ${n} ${n === 1 ? "photo" : "photos"}` },
   idea_machine: { title: "Idea Machine", detail: (n) => `saved ${n} ${n === 1 ? "idea" : "ideas"}` },
 };
@@ -125,7 +125,7 @@ export default async function RecapPage({ params }: PageProps<"/g/[groupId]/reca
           { value: String(recap.activities), label: recap.activities === 1 ? "activity" : "activities" },
           { value: String(recap.organizers), label: recap.organizers === 1 ? "organizer" : "organizers" },
           { value: String(recap.photos), label: recap.photos === 1 ? "photo" : "photos" },
-          { value: recap.attendance.rate !== null ? `${Math.round(recap.attendance.rate * 100)}%` : "–", label: "showed up" },
+          { value: recap.attendance.rate !== null ? `${Math.round(recap.attendance.rate * 100)}%` : "n/a", label: "showed up" },
         ],
         awards: awards.map((award) => `${award.title}: ${award.names.join(", ")}`),
       }}

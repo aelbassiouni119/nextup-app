@@ -34,7 +34,7 @@ export default async function NotificationsPage() {
         <EmptyState
           icon={BellOff}
           title="Nothing yet"
-          body="You'll hear about new ideas, votes, results and reminders here."
+          body="New ideas, votes, results and reminders appear here."
         />
       ) : (
         <ul className="divide-y overflow-hidden rounded-card bg-card">

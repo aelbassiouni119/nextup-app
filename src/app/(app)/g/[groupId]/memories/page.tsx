@@ -78,7 +78,7 @@ export default async function MemoriesPage({ params, searchParams }: PageProps<"
         <EmptyState
           icon={Images}
           title="No memories yet"
-          body="Every activity you finish together lands here, with its photos."
+          body="Every activity you finish together appears here with its photos."
         />
       ) : (
         <>

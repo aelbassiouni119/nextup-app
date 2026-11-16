@@ -241,8 +241,8 @@ export function SignInForm({ inviteToken, next, linkExpired, showDevCode = false
       {showDevCode && (
         <p role="status" className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">
           {devCode
-            ? `Local development: code ${devCode} filled in for you. Just press Sign in.`
-            : "Local development: fetching the code for you…"}
+            ? `Code ${devCode} is filled in. Press Sign in. This happens in local development only.`
+            : "Fetching the code from the local inbox…"}
         </p>
       )}
       {error && (

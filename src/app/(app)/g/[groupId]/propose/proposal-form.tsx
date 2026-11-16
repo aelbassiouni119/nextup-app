@@ -237,7 +237,7 @@ export function ProposalForm({ groupId, roundId, timezone, initial }: Props) {
         open={confirming}
         onOpenChange={setConfirming}
         title={`Put "${values.title.trim()}" to a vote?`}
-        description="Everyone is notified and can vote Yes or No. It passes with more than half of the group. You can't edit it while the vote runs."
+        description="Everyone gets a notification and can vote Yes or No. It passes with more than half of the group. You can't edit it while the vote runs."
         confirmLabel="Submit"
         onConfirm={submit}
       />

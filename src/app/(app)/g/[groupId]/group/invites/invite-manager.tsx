@@ -153,7 +153,7 @@ export function InviteManager({ groupId, groupName, invitations, appUrl }: Props
         {link && (
           <div className="mt-5 space-y-3 rounded-2xl bg-muted p-4" role="status">
             <p className="text-sm font-medium">
-              Copy this link now. For safety it is shown only once.
+              Copy this link now. For safety, Next Up shows it only once.
             </p>
             <p data-testid="invite-link" className="font-mono text-[13px] break-all text-muted-foreground">
               {link}

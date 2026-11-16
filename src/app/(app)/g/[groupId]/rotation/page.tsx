@@ -84,7 +84,7 @@ export default async function RotationPage({ params }: PageProps<"/g/[groupId]/r
     <>
       <PageHeader
         title="Rotation"
-        subtitle="Everyone organizes once before anyone goes twice. The order is random and stays a surprise."
+        subtitle="Everyone organizes once before anyone goes twice. The order is random, and nobody sees it in advance."
         backHref={`/g/${group.id}`}
       />
 
@@ -104,7 +104,7 @@ export default async function RotationPage({ params }: PageProps<"/g/[groupId]/r
         </h2>
         {rows.length === 0 ? (
           <p className="rounded-card bg-card px-5 py-6 text-[15px] text-muted-foreground">
-            No weeks yet. The first organizer is picked at the start of next week.
+            No weeks yet. Next Up picks the first organizer at the start of next week.
           </p>
         ) : (
           <ul className="divide-y overflow-hidden rounded-card bg-card">
