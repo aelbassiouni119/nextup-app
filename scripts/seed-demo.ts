@@ -60,7 +60,7 @@ async function main() {
   if (inserted.error) throw inserted.error;
 
   console.log(`Created "${GROUP}" with ${PEOPLE.length} demo members.`);
-  console.log("Sign in as mara@demo.nextup.test (owner); the code arrives in the local inbox.");
+  console.log("Sign in as mara@demo.nextup.test (owner); then press Sign in without a code.");
 }
 
 main().catch((error) => {

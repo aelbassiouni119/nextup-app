@@ -63,6 +63,38 @@ export function SignInForm({ inviteToken, next, linkExpired, showDevCode = false
     }
   }
 
+  // Local development only: sign in straight away. The endpoint is a 404 anywhere else.
+  async function signInWithoutCode() {
+    const address = typedEmail();
+    if (!address) {
+      setError("Enter your email address.");
+      return;
+    }
+    setEmail(address);
+    setPending(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/v1/auth/dev-sign-in", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: address, inviteToken }),
+      });
+      if (response.ok) {
+        router.replace(next);
+        router.refresh();
+        return;
+      }
+      setError(
+        response.status === 403
+          ? "No account or invitation for that address. Next Up is invite-only."
+          : "Couldn't sign in. Check that local Supabase is running.",
+      );
+    } catch {
+      setError("Couldn't reach the server. Check your connection and try again.");
+    }
+    setPending(false);
+  }
+
   async function verifyCode(event: FormEvent) {
     event.preventDefault();
     setPending(true);
@@ -143,9 +175,25 @@ export function SignInForm({ inviteToken, next, linkExpired, showDevCode = false
             {error}
           </p>
         )}
-        <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={pending}>
+        {showDevCode && (
+          <Button type="button" size="lg" className="h-12 w-full text-base" disabled={pending} onClick={signInWithoutCode}>
+            {pending ? "Signing in…" : "Sign in without a code"}
+          </Button>
+        )}
+        <Button
+          type="submit"
+          size="lg"
+          variant={showDevCode ? "outline" : "default"}
+          className="h-12 w-full text-base"
+          disabled={pending}
+        >
           {pending ? "Sending…" : "Send code"}
         </Button>
+        {showDevCode && (
+          <p className="text-center text-xs text-muted-foreground">
+            Signing in without a code works in local development only.
+          </p>
+        )}
         <Button
           type="button"
           variant="ghost"

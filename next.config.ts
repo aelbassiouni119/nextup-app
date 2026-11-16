@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   },
   // The floating dev badge sits on top of the tab bar on phone-sized screens.
   devIndicators: false,
+  // `npm run dev:phone`: lets a phone on the same Wi-Fi load the dev server's own files.
+  allowedDevOrigins: process.env.DEV_PHONE_HOST ? [process.env.DEV_PHONE_HOST] : [],
   turbopack: {
     // Pin the project root; a stray lockfile in the home folder would otherwise confuse it.
     root: __dirname,
